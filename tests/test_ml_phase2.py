@@ -495,3 +495,41 @@ class CrossValidationSelectionTests(SimpleTestCase):
             self.assertIn(st["approaches"]["A"]["chosen"]["params"]["--epochs"], (1, 2))
             st = cv_select.main([str(cp), "--results", str(Path(d) / "res"), "--checkpoints", str(Path(d) / "ck")])   # resumes CV, runs the final model
             self.assertTrue(Path(st["approaches"]["A"]["final_run"]).exists())
+
+
+class GroundedExplanationTests(SimpleTestCase):
+    """RD-21: the explanation layer only restates model outputs and never decides."""
+
+    def _report(self, state, p):
+        return {"state": state, "probability_fake": p, "threshold": 0.42, "band": 0.1, "calibrated": True,
+                "face": {"face_ratio": 0.875, "multi_face_frames": 0},
+                "streams": {"gates": {"appearance": 0.7, "motion": 0.2, "frequency": 0.1}},
+                "evaluation": {"test_roc_auc": 0.808, "dataset": "wilddeepfake"}}
+
+    def test_state_is_copied_never_changed(self):
+        from ml.explain import grounded_explanation, verify
+        for state, p in (("likely_manipulated", 0.9), ("likely_authentic", 0.1), ("inconclusive", 0.45)):
+            e = grounded_explanation(self._report(state, p))
+            self.assertEqual(e["state"], state)
+            self.assertFalse(e["decides"])
+            text = " ".join(e["sentences"])
+            self.assertTrue(verify(text, e["facts"]), text)       # every % is a fact, no foreign state claim
+            self.assertIn("not proof", text)
+            if state == "inconclusive":
+                self.assertNotIn("likely manipulated", text.lower())
+
+    def test_verify_rejects_invented_numbers_and_states(self):
+        from ml.explain import grounded_explanation, verify
+        e = grounded_explanation(self._report("inconclusive", 0.45))
+        self.assertFalse(verify("The probability is 97.0%.", e["facts"]))
+        self.assertFalse(verify("The video is likely manipulated.", e["facts"]))
+        self.assertFalse(verify("This proves the face was swapped.", e["facts"]))
+        self.assertTrue(verify("The score is 45.0%, close to the 42.0% threshold.", e["facts"]))
+
+    def test_no_score_states(self):
+        from ml.explain import grounded_explanation
+        e = grounded_explanation({"state": "insufficient_faces", "face": {"face_ratio": 0.25}})
+        self.assertIn("25%", " ".join(e["sentences"]))
+        self.assertNotIn("probability_fake", e["facts"])
+        e = grounded_explanation({"state": "model_unavailable"})
+        self.assertEqual(len(e["sentences"]), 1)

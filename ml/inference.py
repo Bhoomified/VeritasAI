@@ -78,6 +78,7 @@ class AnalysisOutcome:
     timings_ms: dict = field(default_factory=dict)
     video: dict = field(default_factory=dict)
     device: str = "cpu"
+    evaluation: dict = field(default_factory=dict)       # held-out metrics of the checkpoint (for explanations)
 
     def to_dict(self):
         d = asdict(self)
@@ -163,7 +164,11 @@ def analyse_video(video_path, checkpoint_path=None, progress=None, min_face_rati
         return AnalysisOutcome(ResultState.MODEL_UNAVAILABLE, str(exc))
     timings["model_load_ms"] = (time.perf_counter() - t0) * 1000
     version = ck.get("model_version", "veritas")
-    base = dict(model_version=version, approach=ck.get("head", ck.get("kind", "")), device=str(device))
+    test = (ck.get("metrics") or {}).get("test") or {}
+    evaluation = {"test_roc_auc": test.get("roc_auc"), "test_n": test.get("n"),
+                  "dataset": Path(str(ck.get("feature_cache", ""))).name.split("_")[0]}
+    base = dict(model_version=version, approach=ck.get("head", ck.get("kind", "")), device=str(device),
+                evaluation=evaluation)
 
     step("validating_video")
     t = time.perf_counter()

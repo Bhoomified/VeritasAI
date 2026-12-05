@@ -25,6 +25,7 @@ from django.conf import settings
 from django.db import close_old_connections
 from django.utils import timezone
 
+from ml.explain import grounded_explanation
 from ml.inference import ResultState, analyse_video
 
 from .models import AnalysisRecord
@@ -67,6 +68,7 @@ LIMITATIONS = [
 def apply_outcome(record: AnalysisRecord, outcome, started: float):
     d = outcome.to_dict()
     d["limitations"] = LIMITATIONS
+    d["explanation"] = grounded_explanation(d)          # template, built from d only; never decides
     record.result_state = outcome.state.value
     record.report = d
     record.model_version = outcome.model_version or ""

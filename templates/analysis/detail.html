@@ -108,6 +108,14 @@
     </section>
     {% endif %}
 
+    {% if r.explanation.sentences %}
+    <section class="card">
+      <div class="card-head"><h3>What this result means</h3><span class="pill">generated from the model's outputs</span></div>
+      <ul class="small">{% for s in r.explanation.sentences %}<li>{{ s }}</li>{% endfor %}</ul>
+      <p class="small muted">Written from fixed templates using only the numbers shown on this page. It does not change or re-decide the result.</p>
+    </section>
+    {% endif %}
+
     <section class="card">
       <div class="card-head"><h3>Limitations</h3></div>
       <ul class="small muted">{% for l in r.limitations %}<li>{{ l }}</li>{% empty %}<li>A result is statistical evidence, not proof.</li>{% endfor %}</ul>
