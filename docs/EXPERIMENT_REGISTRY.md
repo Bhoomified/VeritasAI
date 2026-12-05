@@ -103,6 +103,31 @@ A 181.1 ms (sd of round means 27.4), B 184.5 (30.1), C 189.0 (17.7), Phase-1 Res
 A, B and C differ by less than the round-to-round noise. The baseline is 3.1–3.2× slower. The single-shot
 `cpu_ms_video` column in `results.csv` (5 timed runs) is too noisy for model choice and is not used for it.
 
+## Research-analyst studies (post hoc, on frozen WildDeepfake checkpoints)
+
+### EXP-FZ1 – Fuzzy-integral fusion of the stream scores · DONE · `results/fusion/fuzzy_*cv-C.json`
+Question: does fuzzy decision fusion (as in survey S8) of the three auxiliary stream classifiers of the frozen cv-C
+tri-stream checkpoint beat the learned gate? Measures were fitted on WildDeepfake **validation** only (988 sequences);
+test (806) was scored once per method afterwards (`python -m ml.fuzzy_fusion --samples 5000`).
+
+| Fusion of stream scores | val AUC | test AUC [95 % CI] |
+|---|---|---|
+| learned gate (checkpoint output) | 0.827 | 0.769 [0.735, 0.799] |
+| arithmetic mean | 0.831 | **0.785** [0.752, 0.814] |
+| Choquet, Sugeno λ-measure (densities ∝ val AUC − 0.5) | 0.834 | 0.777 [0.744, 0.807] |
+| Choquet, general measure (best of 5 000 random monotone measures on val) | **0.839** | 0.776 [0.743, 0.808] |
+
+Per-stream test AUC: appearance 0.757, temporal 0.700, frequency 0.506. Finding: the fuzzy integrals gained on
+validation but not on test. The most flexible measure gained most on validation and transferred least, which is the
+over-fitting pattern also seen in EXP-W1. Its Shapley values (frequency 0.50) contradict the frequency stream's near-chance
+AUC, so the fitted measure should **not** be read as stream importance. The Sugeno measure's Shapley values
+(appearance 0.58, temporal 0.35, frequency 0.07) do follow the per-stream AUCs. All differences lie within the bootstrap
+CIs. Conclusion: no evidence that fuzzy fusion helps on these features, so it is not adopted (RD-06 unchanged).
+
+### EXP-EX1 – Grounded explanation layer · DONE (functional) · `ml/explain.py`, RD-21
+Template sentences built only from the stored report; `verify()` rejects any text with a percentage or state that is not
+in the facts, or with proof/localisation claims (3 unit tests). Shown on the result page (screenshots kept locally).
+
 ## Detection experiments on FF++ / Celeb-DF (data obtained 2026-12-05; EXPERIMENT IN PROGRESS)
 
 **Execution note (written 2026-12-05, before any FF++ or Celeb-DF result was seen).** FF++ c23 (original +

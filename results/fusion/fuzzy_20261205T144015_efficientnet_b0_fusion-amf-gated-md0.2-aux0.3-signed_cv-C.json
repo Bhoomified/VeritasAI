@@ -1,0 +1,107 @@
+{
+ "experiment": "EXP-FZ1 fuzzy-integral fusion of stream scores",
+ "utc": "2026-12-05T16:55:27.886290+00:00",
+ "checkpoint": "20261205T144015_efficientnet_b0_fusion-amf-gated-md0.2-aux0.3-signed_cv-C.pt",
+ "feature_cache": "feats/wilddeepfake_efficientnet_b0",
+ "n_val": 988,
+ "n_test": 806,
+ "stream_val_auc": {
+  "appearance": 0.8178457616316126,
+  "motion": 0.7078763954851045,
+  "frequency": 0.5421472480930941
+ },
+ "stream_test_auc": {
+  "appearance": 0.75720004927322,
+  "motion": 0.6998829761024883,
+  "frequency": 0.5058173195368317
+ },
+ "sugeno_densities": {
+  "appearance": 0.6716595584455081,
+  "motion": 0.4392764820460089,
+  "frequency": 0.08906395950848298
+ },
+ "sugeno_lambda": -0.5260885236966601,
+ "measures": {
+  "sugeno": {
+   "a": 0.6717,
+   "m": 0.4393,
+   "f": 0.0891,
+   "a+m": 0.9557,
+   "a+f": 0.7293,
+   "m+f": 0.5078,
+   "a+m+f": 1.0
+  },
+  "choquet": {
+   "a": 0.4954,
+   "m": 0.3749,
+   "f": 0.715,
+   "a+m": 0.5664,
+   "a+f": 0.7326,
+   "m+f": 0.8387,
+   "a+m+f": 1.0
+  }
+ },
+ "shapley": {
+  "sugeno": {
+   "appearance": 0.5807386762306386,
+   "motion": 0.35379981558322227,
+   "frequency": 0.06546150818613905
+  },
+  "choquet": {
+   "appearance": 0.2537418362489336,
+   "motion": 0.24655088198244743,
+   "frequency": 0.4997072817686189
+  }
+ },
+ "interaction": {
+  "sugeno": {
+   "am": -0.15158294961401936,
+   "af": -0.02783451933313403,
+   "mf": -0.016946087828968677
+  },
+  "choquet": {
+   "am": -0.0801103338309207,
+   "af": -0.2539775799982158,
+   "mf": -0.027375363099192085
+  }
+ },
+ "val_auc": {
+  "gated": 0.8271551635518823,
+  "mean": 0.8310039268899443,
+  "sugeno": 0.8335697691153189,
+  "choquet": 0.8390797508172454
+ },
+ "test": {
+  "gated": {
+   "auc": 0.7693890120719389,
+   "auc_ci95": [
+    0.7350727113439111,
+    0.7991958407152022
+   ]
+  },
+  "mean": {
+   "auc": 0.7845651638334565,
+   "auc_ci95": [
+    0.7523582396375182,
+    0.8143410437186908
+   ]
+  },
+  "sugeno": {
+   "auc": 0.7764720374476473,
+   "auc_ci95": [
+    0.744491246118969,
+    0.8069455226794547
+   ]
+  },
+  "choquet": {
+   "auc": 0.7764227642276422,
+   "auc_ci95": [
+    0.7426116107347426,
+    0.8080858102027283
+   ]
+  }
+ },
+ "samples": 5000,
+ "seed": 0,
+ "protocol": "measures fitted on validation only; test scored once per method after fitting"
+}
