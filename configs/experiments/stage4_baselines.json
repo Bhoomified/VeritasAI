@@ -1,0 +1,10 @@
+{"name": "stage4_baselines",
+ "description": "Approach A (frozen, frame-level) and the reproduced Phase-1 baseline (ResNeXt50 features + LSTM). Selection on FF++ val only; Celeb-DF evaluated once.",
+ "vars": {"DATA": "/kaggle/working"},
+ "defaults": {"--epochs": 40, "--seeds": 3, "--patience": 8},
+ "runs": [
+   {"--feats": "${DATA}/feats/ffpp_resnext50_32x4d", "--head": "lstm", "--cross": ["${DATA}/feats/celebdf_resnext50_32x4d/test.npz"], "--tag": "_phase1_baseline"},
+   {"--feats": "${DATA}/feats/ffpp_efficientnet_b0", "--head": "frame_prob", "--cross": ["${DATA}/feats/celebdf_efficientnet_b0/test.npz"]},
+   {"--feats": "${DATA}/feats/ffpp_efficientnet_b0", "--head": "frame_logit", "--cross": ["${DATA}/feats/celebdf_efficientnet_b0/test.npz"]},
+   {"--feats": "${DATA}/feats/ffpp_efficientnet_b0", "--head": "frame_max", "--cross": ["${DATA}/feats/celebdf_efficientnet_b0/test.npz"]}
+ ]}

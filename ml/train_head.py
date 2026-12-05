@@ -1,122 +1,328 @@
-"""Step 3 (approaches B & C) – train a small temporal head on cached features. Takes SECONDS-MINUTES,
-runs fine on a laptop CPU.
+"""Step 3 (approaches A-frozen, B, C) – train a small head on cached features.
 
-  # Approach B: frozen backbone + temporal head
+  # Approach A (frozen CNN, frame classifier + aggregation)
+  python -m ml.train_head --feats feats/ffpp_effb0 --head frame_prob
+  # Approach B (frozen CNN + temporal model); original baseline = resnext50 feats + lstm
   python -m ml.train_head --feats feats/ffpp_effb0 --head gru --cross feats/celebdf_effb0/test.npz
-  # Approach C: tri-stream fusion (appearance + motion + frequency)
-  python -m ml.train_head --feats feats/ffpp_effb0 --head fusion --cross feats/celebdf_effb0/test.npz
+  # Approach C (tri-stream fusion) and its ablations
+  python -m ml.train_head --feats feats/ffpp_effb0 --head fusion --streams amf --fusion gated
+  python -m ml.train_head --feats feats/ffpp_effb0 --head fusion --streams af --mod-drop 0 --aux-w 0
 
-Heads: mean | lstm | gru | tcn | attn | fusion.   --seeds 3 gives mean±std for the paper.
+Protocol (identical for every head)
+  * model selection and early stopping on VALIDATION ROC-AUC only;
+  * with --seeds N the deployed checkpoint is the seed with the best VALIDATION AUC
+    (Phase-1 code selected on test AUC – fixed, see docs/PHASE1_AUDIT.md F1);
+  * threshold (Youden J), temperature (NLL) and abstention band are fitted on validation;
+  * test / cross-dataset sets are evaluated once, after all choices are frozen.
+Outputs: checkpoints/<run>.pt, results/runs/<run>/{config,history,metrics}.json,
+         results/runs/<run>/pred_<split>.npz, one row appended to results/results.csv|jsonl.
 """
-import argparse, json
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import platform
+import time
+from datetime import datetime, timezone
 from pathlib import Path
+
 import numpy as np
 import torch
 from torch import nn
-from .nets import build_head, count_params, Backbone, VideoModel
-from .evalutils import seed_all, pick_device, metrics, best_threshold, log_result, time_it, deploy_cost
+
+from . import evaluation as E
+from .evalutils import pick_device, seed_all, time_it
+from .features import load_split
+from .nets import Backbone, VideoModel, build_any_head, count_params
+
+CKPT_FORMAT = "veritas-v3"
 
 
-def load(path):
-    d = np.load(path)
-    return (torch.from_numpy(d["rgb"].astype(np.float32)), torch.from_numpy(d["freq"].astype(np.float32)),
-            torch.from_numpy(d["y"].astype(np.float32)))
-
-
-def augment(rgb, frq, p_drop=0.15, noise=0.05):
-    """Cheap feature-space augmentation: random frame dropout (replace by neighbour) + noise."""
+def augment(rgb, frq, mask, p_drop=0.15, noise=0.05):
+    """Feature-space augmentation: random frame dropout (replaced by previous kept frame) + noise."""
     B, T = rgb.shape[:2]
     keep = torch.rand(B, T, device=rgb.device) > p_drop
     keep[:, 0] = True
     idx = torch.arange(T, device=rgb.device).expand(B, T) * keep
-    idx = torch.cummax(idx, 1).values                       # dropped frame -> previous kept frame
+    idx = torch.cummax(idx, 1).values
     rgb = torch.gather(rgb, 1, idx.unsqueeze(-1).expand_as(rgb))
     frq = torch.gather(frq, 1, idx.unsqueeze(-1).expand_as(frq))
-    return rgb + noise * torch.randn_like(rgb) * rgb.std(), frq
+    mask = torch.gather(mask, 1, idx)
+    return rgb + noise * torch.randn_like(rgb) * rgb.std(), frq, mask
 
 
 @torch.no_grad()
-def predict(model, rgb, frq, dev, bs=256):
-    model.eval(); out = []
+def predict(model, rgb, frq, mask, dev, bs=256, with_extra=False):
+    model.eval()
+    logits, extras = [], []
     for i in range(0, len(rgb), bs):
-        out.append(torch.sigmoid(model(rgb[i:i + bs].to(dev), frq[i:i + bs].to(dev))[0]).cpu())
-    return torch.cat(out).numpy()
+        z, ex = model(rgb[i:i + bs].to(dev), frq[i:i + bs].to(dev), mask[i:i + bs].to(dev))
+        logits.append(z.float().cpu())
+        if with_extra:
+            extras.append({k: v.float().cpu() for k, v in ex.items()})
+    z = torch.cat(logits).numpy()
+    if not with_extra:
+        return z
+    merged = {k: torch.cat([e[k] for e in extras]).numpy() for k in (extras[0] if extras else {})}
+    return z, merged
 
 
-def run(a, seed):
-    seed_all(seed); dev = pick_device(a.device)
-    feats = Path(a.feats)
-    Xtr, Ftr, ytr = load(feats / "train.npz"); Xva, Fva, yva = load(feats / "val.npz")
-    model = build_head(a.head, Xtr.shape[-1], freq_dim=Ftr.shape[-1], hid=a.hid, drop=a.drop, streams=a.streams).to(dev)
-    pos_w = torch.tensor((len(ytr) - ytr.sum()) / max(ytr.sum(), 1), device=dev)   # handles class imbalance
+def head_kwargs(a, freq_dim):
+    return {"freq_dim": freq_dim, "hid": a.hid, "drop": a.drop, "streams": a.streams, "fusion": a.fusion,
+            "motion": a.motion, "mod_drop": a.mod_drop}
+
+
+def run_seed(a, seed, data, log):
+    seed_all(seed)
+    dev = pick_device(a.device)
+    (Xtr, Ftr, Mtr, ytr), (Xva, Fva, Mva, yva) = data["train"], data["val"]
+    model = build_any_head(a.head, Xtr.shape[-1], **head_kwargs(a, Ftr.shape[-1])).to(dev)
+    pos_w = torch.tensor(float((len(ytr) - ytr.sum()) / max(float(ytr.sum()), 1.0)), device=dev) if a.class_weight else None
     lossf = nn.BCEWithLogitsLoss(pos_weight=pos_w)
-    opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-2)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, a.lr, total_steps=a.epochs * (len(ytr) // a.bs + 1))
-    best, best_state, bad = -1, None, 0
+    opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd)
+    steps = a.epochs * ((len(ytr) + a.bs - 1) // a.bs)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, a.lr, total_steps=max(steps, 1))
+    best, best_state, bad, hist = -1.0, None, 0, []
     for ep in range(a.epochs):
-        model.train(); perm = torch.randperm(len(ytr))
+        model.train()
+        perm = torch.randperm(len(ytr))
+        tot, nb = 0.0, 0
         for i in range(0, len(ytr), a.bs):
             b = perm[i:i + a.bs]
-            x, f, y = Xtr[b].to(dev), Ftr[b].to(dev), ytr[b].to(dev)
-            x, f = augment(x, f)
-            logit, extra = model(x, f)
+            x, f, m, y = Xtr[b].to(dev), Ftr[b].to(dev), Mtr[b].to(dev), ytr[b].to(dev)
+            if a.augment:
+                x, f, m = augment(x, f, m)
+            logit, extra = model(x, f, m)
             loss = lossf(logit, y)
-            if "aux" in extra:                                   # each stream must be useful on its own
+            if "aux" in extra and a.aux_w > 0:                   # every stream must be predictive alone
                 loss = loss + a.aux_w * lossf(extra["aux"], y.unsqueeze(1).expand_as(extra["aux"]))
-            opt.zero_grad(set_to_none=True); loss.backward()
-            nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step(); sched.step()
-        pva = predict(model, Xva, Fva, dev)
-        auc = metrics(yva.numpy(), pva)["auc"]
-        if auc > best + 1e-4:
-            best, bad = auc, 0; best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            opt.step()
+            sched.step()
+            tot, nb = tot + float(loss.item()), nb + 1
+        zva, exva = predict(model, Xva, Fva, Mva, dev, with_extra=True)
+        pva = E.sigmoid(zva)
+        auc = E.classification_report(yva.numpy(), pva)["roc_auc"]
+        vloss = float(nn.functional.binary_cross_entropy_with_logits(torch.from_numpy(zva), yva).item())
+        row = {"epoch": ep + 1, "train_loss": tot / max(nb, 1), "val_loss": vloss, "val_auc": auc}
+        if "gates" in exva:
+            row["val_gate_mean"] = exva["gates"].mean(0).round(4).tolist()
+            row["val_gate_entropy"] = float(exva["gate_entropy"].mean())
+        hist.append(row)
+        log(f"seed {seed} epoch {ep + 1:02d} train_loss {row['train_loss']:.4f} val_loss {vloss:.4f} val_auc {auc:.4f}"
+            + (f" gates {row['val_gate_mean']}" if "val_gate_mean" in row else ""))
+        if auc == auc and auc > best + 1e-4:
+            best, bad = auc, 0
+            best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
         else:
             bad += 1
-        print(f"seed {seed} epoch {ep + 1:02d} loss {loss.item():.4f} val_auc {auc:.4f}")
-        if bad >= a.patience:
-            break
+            if bad >= a.patience:
+                break
+    if best_state is None:   # validation AUC undefined (single class) – keep last state, flag it
+        best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
     model.load_state_dict(best_state)
-    thr = best_threshold(yva.numpy(), predict(model, Xva, Fva, dev))
-    res = {}
-    for name, path in [("test", feats / "test.npz")] + [(f"cross{i}", p) for i, p in enumerate(a.cross or [])]:
-        X, F, y = load(path); res[name] = metrics(y.numpy(), predict(model, X, F, dev), thr)
-    T = Xtr.shape[1]
-    x1, f1 = Xtr[:1].to(dev), Ftr[:1].to(dev); model.eval()
-    ms = time_it(lambda: model(x1, f1))
-    return model, thr, res, ms, T
+    return model, best, hist
+
+
+def evaluate_frozen(model, data, cross, dev, calib):
+    """Apply frozen threshold/temperature/abstention to every evaluation split."""
+    out, preds = {}, {}
+    for name, d in [("val", data["val"])] + ([("test", data["test"])] if "test" in data else []) + cross:
+        X, F, M, y = d
+        z, ex = predict(model, X, F, M, dev, with_extra=True)
+        p_raw = E.sigmoid(z)
+        p_cal = E.apply_calibration(z, calib)
+        rep = E.classification_report(y.numpy(), p_cal, calib["threshold"])
+        rep["raw_ece"] = E.expected_calibration_error(y.numpy(), p_raw)
+        rep["raw_brier"] = E.calibration_report(y.numpy(), p_raw)["brier"]
+        rep.update(E.risk_coverage(y.numpy(), p_cal, calib["threshold"]))
+        rep["abstention"] = E.AbstentionPolicy(calib["threshold"], calib["band"]).evaluate(y.numpy(), p_cal)
+        rep["reliability"] = E.reliability_curve(y.numpy(), p_cal)
+        if name != "val" and len(np.unique(y.numpy())) == 2:
+            rep["roc_auc_ci95"] = E.bootstrap_ci(y.numpy(), p_cal, "roc_auc", n=500)
+        if "gates" in ex:
+            rep["gate_mean"] = ex["gates"].mean(0).tolist()
+            rep["gate_entropy"] = float(ex["gate_entropy"].mean())
+            rep["stream_auc"] = {s: E.classification_report(y.numpy(), E.sigmoid(ex["stream_logits"][:, i]))["roc_auc"]
+                                 for i, s in enumerate(("appearance", "motion", "frequency"))}
+        out[name] = rep
+        preds[name] = {"y": y.numpy(), "logit": z, "p": p_cal}
+    return out, preds
+
+
+def calibrate(model, val, dev, target_risk, method="platt"):
+    """Fit calibration, decision threshold and abstention band on VALIDATION data only."""
+    X, F, M, y = val
+    z = predict(model, X, F, M, dev)
+    if method == "platt":
+        a_, b_ = E.fit_platt(z, y.numpy())
+        calib = {"method": "platt", "a": a_, "b": b_, "temperature": 1.0 / a_}
+    elif method == "temperature":
+        calib = {"method": "temperature", "temperature": E.fit_temperature(z, y.numpy())}
+    else:
+        calib = {"method": "none", "temperature": 1.0}
+    p = E.apply_calibration(z, calib)
+    calib["threshold"] = E.youden_threshold(y.numpy(), p)
+    calib["band"] = E.fit_abstention_band(y.numpy(), p, calib["threshold"], target_risk)
+    calib["target_selective_risk"] = target_risk
+    calib["fitted_on"] = f"validation ({len(y)} videos)"
+    return calib
+
+
+def append_results(results_dir, row):
+    results_dir = Path(results_dir)
+    results_dir.mkdir(parents=True, exist_ok=True)
+    with open(results_dir / "results.jsonl", "a") as f:
+        f.write(json.dumps(row) + "\n")
+    flat = {k: v for k, v in row.items() if not isinstance(v, (dict, list))}
+    p = results_dir / "results.csv"
+    existing = list(csv.DictReader(open(p))) if p.exists() else []
+    keys = list(dict.fromkeys([k for r in existing for k in r] + list(flat)))
+    with open(p, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=keys)
+        w.writeheader()
+        for r in existing + [flat]:
+            w.writerow(r)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--feats", required=True)
+    ap.add_argument("--head", default="gru", help="frame_prob|frame_logit|frame_max|mean|max|lstm|gru|tcn|attn|fusion")
+    ap.add_argument("--cross", nargs="*", default=[], help="npz files from OTHER datasets (never used for selection)")
+    ap.add_argument("--no-test", action="store_true", help="development run: do not touch test.npz")
+    ap.add_argument("--epochs", type=int, default=40)
+    ap.add_argument("--bs", type=int, default=64)
+    ap.add_argument("--lr", type=float, default=2e-3)
+    ap.add_argument("--wd", type=float, default=1e-2)
+    ap.add_argument("--hid", type=int, default=128)
+    ap.add_argument("--drop", type=float, default=0.3)
+    ap.add_argument("--aux-w", type=float, default=0.3)
+    ap.add_argument("--mod-drop", type=float, default=0.2)
+    ap.add_argument("--fusion", default="gated", choices=["concat", "equal", "learned", "gated"])
+    ap.add_argument("--motion", default="signed", choices=["signed", "abs", "both"])
+    ap.add_argument("--streams", default="amf", help="fusion ablation: any of a(ppearance) m(otion) f(requency)")
+    ap.add_argument("--frames", type=int, default=0, help="use only K uniformly spaced cached frames (0 = all)")
+    ap.add_argument("--no-augment", dest="augment", action="store_false")
+    ap.add_argument("--no-class-weight", dest="class_weight", action="store_false")
+    ap.add_argument("--patience", type=int, default=8)
+    ap.add_argument("--seeds", type=int, default=1)
+    ap.add_argument("--seed0", type=int, default=42)
+    ap.add_argument("--target-risk", type=float, default=0.1, help="selective risk the abstention band aims for")
+    ap.add_argument("--calibration", default="platt", choices=["platt", "temperature", "none"])
+    ap.add_argument("--cost", action="store_true", help="also measure full backbone+head CPU cost")
+    ap.add_argument("--device", default="auto")
+    ap.add_argument("--tag", default="")
+    ap.add_argument("--out", default="checkpoints")
+    ap.add_argument("--results", default="results")
+    ap.add_argument("--approach", default="", help="override approach label for results table")
+    a = ap.parse_args(argv)
+
+    feats = Path(a.feats)
+    meta = json.loads((feats / "meta.json").read_text()) if (feats / "meta.json").exists() else {}
+    bb = torch.load(feats / "backbone.pt", map_location="cpu", weights_only=True)
+
+    def sub(d):
+        if not a.frames:
+            return d
+        T = d[0].shape[1]
+        idx = torch.from_numpy(np.unique(np.linspace(0, T - 1, a.frames).round().astype(int)))
+        return tuple(t[:, idx] if t.dim() > 1 else t for t in d)
+
+    data = {"train": sub(load_split(feats / "train.npz")), "val": sub(load_split(feats / "val.npz"))}
+    if not a.no_test and (feats / "test.npz").exists():
+        data["test"] = sub(load_split(feats / "test.npz"))
+    cross = [(f"cross{i}:{Path(p).parent.name}", sub(load_split(p))) for i, p in enumerate(a.cross)]
+    dev = pick_device(a.device)
+
+    approach = a.approach or ("A" if a.head.startswith("frame") else "C" if a.head == "fusion" else "B")
+    head_desc = a.head if a.head != "fusion" else f"fusion-{a.streams}-{a.fusion}-md{a.mod_drop}-aux{a.aux_w}-{a.motion}"
+    run_id = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}_{bb['name']}_{head_desc}{a.tag}"
+    run_dir = Path(a.results) / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    logf = open(run_dir / "train.log", "w")
+
+    def log(msg):
+        print(msg)
+        logf.write(msg + "\n")
+        logf.flush()
+
+    t_start = time.perf_counter()
+    seeds = []
+    for s in range(a.seeds):
+        seed = a.seed0 + s
+        model, val_auc, hist = run_seed(a, seed, data, log)
+        calib = calibrate(model, data["val"], dev, a.target_risk, a.calibration)
+        res, preds = evaluate_frozen(model, data, cross, dev, calib)
+        seeds.append({"seed": seed, "val_auc": val_auc, "model": model, "calib": calib, "res": res,
+                      "preds": preds, "history": hist})
+    train_seconds = time.perf_counter() - t_start
+    best = max(seeds, key=lambda s: s["val_auc"])          # VALIDATION-based selection only
+    model, calib = best["model"], best["calib"]
+
+    Path(a.out).mkdir(parents=True, exist_ok=True)
+    ck = Path(a.out) / f"{run_id}.pt"
+    T = data["train"][0].shape[1]
+    torch.save({"format": CKPT_FORMAT, "kind": "head", "backbone": bb["name"], "backbone_state": bb["state"],
+                "head": a.head, "head_kwargs": head_kwargs(a, data["train"][1].shape[-1]),
+                "head_state": {k: v.cpu() for k, v in model.state_dict().items()},
+                "num_frames": T, "img_size": 224, "freq_dim": int(data["train"][1].shape[-1]),
+                "freq_extras": bool(meta.get("freq_extras", False)),
+                "threshold": calib["threshold"], "temperature": calib["temperature"], "abstain_band": calib["band"],
+                "calibrated": calib["method"] != "none",
+                "calibration": calib, "metrics": best["res"], "selected_seed": best["seed"],
+                "preprocess": meta.get("preprocess"), "feature_cache": str(feats), "trained_on": meta.get("splits", {}),
+                "model_version": f"veritas-{run_id}", "created_utc": datetime.now(timezone.utc).isoformat()}, ck)
+
+    x1 = data["train"][0][:1].to(dev)
+    f1 = data["train"][1][:1].to(dev)
+    m1 = data["train"][2][:1].to(dev)
+    model.eval()
+    head_ms = time_it(lambda: model(x1, f1, m1), 5, 50)
+    cost = {}
+    if a.cost:
+        from .evalutils import deploy_cost
+        full = Backbone(bb["name"], pretrained=False)
+        full.load_state_dict(bb["state"])
+        cost = deploy_cost(VideoModel(full, model.cpu()), T, freq_dim=int(data["train"][1].shape[-1]))
+
+    for s in seeds:
+        for name, pr in s["preds"].items():
+            np.savez(run_dir / f"pred_seed{s['seed']}_{name.split(':')[0]}.npz", **pr)
+    summary = {}
+    for split in best["res"]:
+        if split == "val":
+            continue
+        summary[split] = E.summarise_seeds([s["res"][split] for s in seeds])
+    config = {**vars(a), "run_id": run_id, "approach": approach, "backbone": bb["name"], "frames": T,
+              "feature_meta": {k: v for k, v in meta.items() if k != "splits"}, "torch": torch.__version__,
+              "device": str(dev), "platform": platform.platform(), "processor": platform.processor()}
+    (run_dir / "config.json").write_text(json.dumps(config, indent=1, default=str))
+    (run_dir / "history.json").write_text(json.dumps({s["seed"]: s["history"] for s in seeds}, indent=1))
+    metrics = {"selected_seed": best["seed"], "calibration": calib,
+               "per_seed": {s["seed"]: {"val_auc": s["val_auc"], **s["res"]} for s in seeds},
+               "summary": summary, "train_seconds": train_seconds, "head_params": count_params(model),
+               "head_ms_per_video": head_ms, "cost": cost, "checkpoint": str(ck)}
+    (run_dir / "metrics.json").write_text(json.dumps(metrics, indent=1, default=float))
+
+    row = {"run_id": run_id, "approach": approach, "backbone": bb["name"], "head": head_desc, "frames": T,
+           "dataset": feats.name, "seeds": a.seeds, "head_params": count_params(model),
+           "head_ms": round(head_ms, 3), "train_s": round(train_seconds, 1), **cost,
+           "val_auc_best": round(best["val_auc"], 4), "temperature": round(calib["temperature"], 3),
+           "threshold": round(calib["threshold"], 4)}
+    for split, summ in summary.items():
+        key = split.split(":")[0]
+        for k, v in summ.items():
+            row[f"{key}_{k}"] = f"{v['mean']:.4f}" + (f"±{v['std']:.4f}" if v["n"] > 1 else "")
+        row[f"{key}_coverage"] = round(best["res"][split]["abstention"]["coverage"], 4)
+    append_results(a.results, row)
+    log(json.dumps(row, indent=1))
+    log(f"saved {ck}")
+    return metrics
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--feats", required=True); ap.add_argument("--head", default="gru")
-    ap.add_argument("--cross", nargs="*", help="npz files from OTHER datasets (cross-dataset test)")
-    ap.add_argument("--epochs", type=int, default=40); ap.add_argument("--bs", type=int, default=64)
-    ap.add_argument("--lr", type=float, default=2e-3); ap.add_argument("--hid", type=int, default=128)
-    ap.add_argument("--drop", type=float, default=0.3); ap.add_argument("--aux-w", type=float, default=0.3)
-    ap.add_argument("--patience", type=int, default=8); ap.add_argument("--seeds", type=int, default=1)
-    ap.add_argument("--streams", default="amf", help="fusion ablation: any of a(ppearance) m(otion) f(requency)")
-    ap.add_argument("--device", default="auto"); ap.add_argument("--tag", default="")
-    ap.add_argument("--out", default="checkpoints"); ap.add_argument("--results", default="results.csv")
-    a = ap.parse_args()
-    bb = torch.load(Path(a.feats) / "backbone.pt", map_location="cpu", weights_only=True)
-    all_res, best_auc = [], -1
-    for s in range(a.seeds):
-        model, thr, res, ms, T = run(a, 42 + s)
-        all_res.append(res)
-        if s == 0 or res["test"]["auc"] > best_auc:
-            best_auc = res["test"]["auc"]
-            Path(a.out).mkdir(parents=True, exist_ok=True)
-            ck = Path(a.out) / f"{bb['name']}_{a.head}{a.tag}.pt"
-            torch.save({"format": "veritas-v2", "kind": "head", "backbone": bb["name"], "backbone_state": bb["state"],
-                        "head": a.head, "head_kwargs": {"hid": a.hid, "drop": a.drop, "streams": a.streams}, "head_state": model.state_dict(),
-                        "num_frames": T, "img_size": 224, "threshold": thr, "metrics": res,
-                        "model_version": f"veritas-{bb['name']}-{a.head}{a.tag}"}, ck)
-    full = Backbone(bb["name"], pretrained=False); full.load_state_dict(bb["state"])
-    row = {"approach": "C" if a.head == "fusion" else "B", "backbone": bb["name"], "head": a.head + a.tag,
-           "dataset": Path(a.feats).name, "head_params": count_params(model), "head_ms": round(ms, 3),
-           **deploy_cost(VideoModel(full, model.cpu()), T)}
-    for split in all_res[0]:
-        for k in ("auc", "acc", "f1", "eer"):
-            v = np.array([r[split][k] for r in all_res])
-            row[f"{split}_{k}"] = f"{v.mean():.4f}" + (f"±{v.std():.4f}" if len(v) > 1 else "")
-    log_result(a.results, row)
-    print("saved", ck)
+    main()
