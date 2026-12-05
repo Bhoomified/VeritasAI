@@ -112,4 +112,4 @@ Uploaded videos stay on the server, are private to the uploader and can be delet
 See [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Team
-`<AUTHOR 1>`, `<AUTHOR 2>`, `<AUTHOR 3>`, `<AUTHOR 4>` · Guide: `<GUIDE NAME>` · `<INSTITUTION>`
+Bhoomi Bankapur, Sneha Shettar, Soumya Patil, Subham Mishra · Guide: Amit Kachavimath · `<INSTITUTION>`

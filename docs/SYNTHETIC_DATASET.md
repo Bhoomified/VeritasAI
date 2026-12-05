@@ -21,7 +21,7 @@ from those in FF++. It complements, and does not replace, Celeb-DF v2 and the DF
    are never committed, published or uploaded to third-party services. Every generated file carries
    the visible watermark `SYNTHETIC – VERITASAI RESEARCH` in a corner. The detector sees only the
    central face crop, so the watermark does not leak the label (to be checked; see below).
-4. **Approval.** The project guide (`<GUIDE NAME>`) approves the consent form and this protocol
+4. **Approval.** The project guide (Amit Kachavimath) approves the consent form and this protocol
    before any generation starts. Record the approval date here: `<DATE>`.
 
 ## Generation (candidates, to be confirmed by the team)

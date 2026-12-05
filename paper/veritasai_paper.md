@@ -1,6 +1,6 @@
 # VeritasAI: A Compute-Accounted, Calibrated Tri-Stream Detector for Deepfake Videos on One Shared Lightweight Encoder
 
-`<AUTHOR 1>`, `<AUTHOR 2>`, `<AUTHOR 3>`, `<AUTHOR 4>` · Guide: `<GUIDE NAME>`
+Bhoomi Bankapur, Sneha Shettar, Soumya Patil, Subham Mishra · Guide: Amit Kachavimath
 `<DEPARTMENT>`, `<INSTITUTION>`, `<CITY, COUNTRY>` · `<CONTACT E-MAIL>`
 
 > **Draft status (2026-12-05).** Every number in this draft is measured. Detection results exist for

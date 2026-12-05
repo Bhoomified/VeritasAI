@@ -159,7 +159,7 @@ authors (Apache-2.0) and is harder, because it is real internet content.
 ## 5. Team roles (fill in)
 | Member | Owns | Can demo |
 |---|---|---|
-| `<AUTHOR 1>` | `<data pipeline / datasets>` | manifests, leakage report |
-| `<AUTHOR 2>` | `<models / training>` | train_head, ablations |
-| `<AUTHOR 3>` | `<web app / security>` | upload, privacy controls |
-| `<AUTHOR 4>` | `<evaluation / paper>` | benchmarks, report tables |
+| Bhoomi Bankapur | `<data pipeline / datasets>` | manifests, leakage report |
+| Sneha Shettar | `<models / training>` | train_head, ablations |
+| Soumya Patil | `<web app / security>` | upload, privacy controls |
+| Subham Mishra | `<evaluation / paper>` | benchmarks, report tables |
