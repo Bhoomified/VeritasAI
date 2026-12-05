@@ -6,12 +6,15 @@ Status vocabulary: **VERIFIED COMPLETE** · **IMPLEMENTED BUT NOT YET VALIDATED*
 
 ## 1. Summary
 Every engineering deliverable of Phase 2 is implemented, tested and documented. All computational
-cost measurements are done and reproducible. **No detector has been trained on real data**, so no
-detection accuracy exists anywhere in the repository, the app or the paper. Three dataset-access steps
-need a team member (BLOCKERS B1–B3). Once they are done, the commands in §6 produce the missing results
-without code changes.
+cost measurements are done and reproducible. FF++, Celeb-DF and DFDC are still blocked (B1–B3), so
+detectors were trained and evaluated on **WildDeepfake**, the authors' open release of in-the-wild
+internet deepfakes. On its official test split, every EfficientNet-B0 approach beat the reproduced
+Phase-1 baseline (test AUC 0.79–0.81 vs 0.72 at 11× fewer MACs). The tri-stream fusion did **not** beat
+simple frame-probability averaging (0.789 ± 0.015 vs 0.806 ± 0.001 under cross-validated selection), so
+the deployed checkpoint is Approach A. The cross-dataset part of the hypothesis remains untested until
+FF++ / Celeb-DF access is granted. After that, the commands in §6 produce those results without code changes.
 
-Test suite: **64 tests pass** on CPU in ~16 s (8 original, 34 ML, 22 web; 2 skip with a reason when YuNet is absent). The same suite runs in
+Test suite: **70 tests pass** on CPU in ~45 s (8 original, 40 ML, 22 web; 2 skip with a reason when YuNet is absent). The same suite runs in
 GitHub Actions with `DEBUG=False`.
 
 ## 2. Status by deliverable
@@ -23,24 +26,28 @@ GitHub Actions with `DEBUG=False`.
 | 3 | Dataset engineering: registry, manifests, SHA-256, integrity, union-find grouping, leakage abort, FF++ official split, Celeb-DF 518 list, DFDC, resumable downloader | VERIFIED COMPLETE (code + tests) | `ml/datasets.py`, `ml/prepare.py`, `ml/download.py`; split files SHA-pinned (360/70/70 pairs confirmed) |
 | 3a | FF++ c23 videos | BLOCKED BY EXTERNAL ACCESS | B1 (request form) |
 | 3b | Celeb-DF v2 videos | BLOCKED BY EXTERNAL ACCESS | B2 (request form) |
-| 3c | DFDC sample | BLOCKED BY EXTERNAL ACCESS | B3 (Kaggle 401: competition rules / key type) |
+| 3c | DFDC sample | BLOCKED BY EXTERNAL ACCESS | B3 (Kaggle 403: account has not joined the finished competition) |
+| 3e | WildDeepfake (Dataset E): download, SHA-256, cache, grouped split | VERIFIED COMPLETE | `ml/wilddeepfake.py`, `results/data_provenance/`, RD-17/18 |
 | 3d | Synthetic Dataset D | BLOCKED BY EXTERNAL ACCESS | B5; consent-first protocol in `docs/SYNTHETIC_DATASET.md` |
 | 4 | Preprocessing: YuNet + recorded Haar fallback, tracking, smoothing, masks, quality, config-hashed caches | VERIFIED COMPLETE on synthetic video; behaviour on real faces IMPLEMENTED BUT NOT YET VALIDATED | `ml/faces.py`; BENCH-006 |
-| 5 | Frozen-feature caches for 6 backbones | IMPLEMENTED BUT NOT YET VALIDATED | `ml/features.py` (refuses to cache random-weight features) |
-| 6 | Approaches A, B, C (cached) and D (fine-tuning) | IMPLEMENTED BUT NOT YET VALIDATED (engineering verified on fixtures) | `ml/train_head.py`, `ml/finetune.py`, ENG-001/002 |
+| 5 | Frozen-feature caches | VERIFIED COMPLETE for EfficientNet-B0 and ResNeXt50 on WildDeepfake. The other 4 backbones are IMPLEMENTED BUT NOT YET VALIDATED | `ml/features.py` |
+| 6 | Approaches A, B, C (cached) | VERIFIED COMPLETE on WildDeepfake (EXP-W1–W4, 3 seeds, grouped-CV selection) | `results/results.csv`, `results/cv/wdf_cv.json`, `ml/cv_select.py` |
+| 6a | Approach D (fine-tuning) | IMPLEMENTED BUT NOT YET VALIDATED (needs a GPU) | `ml/finetune.py`, ENG-002 |
 | 7 | Unified evaluation (AUC, PR-AUC, EER, ECE, Brier, risk–coverage, bootstrap CI, 3 seeds) | VERIFIED COMPLETE (unit tests) | `ml/evaluation.py` |
 | 8 | Calibration + abstention + 7 result states | VERIFIED COMPLETE (unit tests); thresholds on real data BLOCKED | `ml/evaluation.py`, `ml/inference.decide` |
-| 9 | Experiments EXP-A1 … EXP-S1 (accuracy, ablations, cross-dataset, robustness) | BLOCKED BY EXTERNAL ACCESS | `docs/EXPERIMENT_REGISTRY.md`; configs in `configs/experiments/` |
+| 9 | WildDeepfake experiments: main, baseline, 13 ablations, CV selection | VERIFIED COMPLETE | EXP-W1–W4 in `docs/EXPERIMENT_REGISTRY.md` |
+| 9a | Robustness of the deployed model (EXP-W5) | EXPERIMENT IN PROGRESS | `ml/robustness.py` |
+| 9b | FF++ experiments and cross-dataset FF++ → Celeb-DF (EXP-A1 … EXP-X1) | BLOCKED BY EXTERNAL ACCESS | configs in `configs/experiments/stage*.json` |
 | 10 | Benchmarks: params, GMACs, CPU latency (mean/std/p50/p95), 3-repeat variance, preprocessing stages, ONNX parity, INT8 | VERIFIED COMPLETE | BENCH-001/002/003/005/006 in `results/benchmarks/` |
 | 10a | Preprocessing latency on real face videos | BLOCKED BY EXTERNAL ACCESS | BENCH-004 |
 | 11 | Django integration: deterministic orchestrator, model registry, structured reports, owner-only streaming | VERIFIED COMPLETE (tests with mocked outcomes and a real no-model run) | `analysis/orchestrator.py`, `analysis/model_registry.py` |
-| 11a | Result page with a real trained checkpoint (Mode B) | IMPLEMENTED BUT NOT YET VALIDATED | needs a trained checkpoint |
+| 11a | Real trained checkpoint through the inference pipeline (Mode B) | VERIFIED COMPLETE at the pipeline level (`analyse_video` on clips rebuilt from test crops). The result page in a browser with this checkpoint has not been re-screenshotted | deployed checkpoint cv-A (not committed) |
 | 12 | Frontend: landing, auth, dashboard, upload workspace, live stages, forensic result, history (search/filter/pagination), research/transparency, settings/privacy | VERIFIED COMPLETE | `templates/`, `static/`; rendered in Chromium, see §4 |
 | 13 | Security hardening | VERIFIED COMPLETE (22 web tests) | `docs/SECURITY.md` |
 | 14 | CI (GitHub Actions) | VERIFIED COMPLETE | `.github/workflows/ci.yml`; runs on push |
 | 15 | GPU notebooks (Kaggle/Colab) | IMPLEMENTED BUT NOT YET VALIDATED (not executed: no GPU, no data) | `notebooks/00…04` |
-| 16 | Report generator (tables, figures, provenance) | VERIFIED COMPLETE (tests); accuracy outputs empty by design | `ml/report.py`, `paper/generated/` |
-| 17 | Paper (Markdown + LaTeX) | Draft written; accuracy sections BLOCKED; LaTeX NOT compiled (no TeX here, statically checked) | `paper/` |
+| 16 | Report generator (tables, figures, provenance) | VERIFIED COMPLETE; accuracy tables generated from 21 real runs | `ml/report.py`, `paper/generated/` |
+| 17 | Paper (Markdown + LaTeX) | WildDeepfake results, ablations and discussion written. Cross-dataset sections BLOCKED. LaTeX NOT compiled (no TeX here; braces, environments and citations statically checked) | `paper/` |
 | 18 | Documentation set incl. viva and demo guides | VERIFIED COMPLETE | `docs/` (list in `CLAUDE.md`) |
 | 19 | Optional LLM explanation layer | NOT IMPLEMENTED (deliberately; ADR-004) | – |
 | 20 | Static INT8 quantisation, optical-flow baseline, fuzzy fusion | NOT IMPLEMENTED (recorded as future work) | RD-03, RD-06, RD-14 |
@@ -59,7 +66,13 @@ GitHub Actions with `DEBUG=False`.
 | Decode + YuNet, 16 frames, 640×360 synthetic, no faces | 193.4 ± 23.3 ms | BENCH-006 |
 | ONNX Runtime fp32 vs PyTorch eager | 60.4 vs 132.1 ms (2.2×), max \|Δlogit\| 3.7e-9 | BENCH-003 |
 | Dynamic INT8 | 950 ms (7× slower than fp32 ORT), negative result | BENCH-003 |
-| Detection accuracy, calibration, generalisation | **not measured** | B1–B3 |
+| WildDeepfake test AUC, deployed A (cv-A, 3 seeds) | 0.806 ± 0.001 (seed 42: 0.808 [0.779, 0.837]) | EXP-W4 |
+| WildDeepfake test AUC, tri-stream C / GRU B (CV) | 0.789 ± 0.015 / 0.792 ± 0.005 | EXP-W4 |
+| WildDeepfake test AUC, Phase-1 ResNeXt50 + LSTM | 0.717 ± 0.015 | EXP-W2 |
+| Frequency stream alone (test AUC) | 0.572 ± 0.003 (near chance) | EXP-W3 |
+| Deployed model: test ECE / decided share / selective risk | 0.122 / 7.6 % / 8.2 % | EXP-W4 |
+| Trained-checkpoint latency, interleaved (A / B / C / baseline) | 181 / 185 / 189 / 587 ms | BENCH-007 |
+| Cross-dataset generalisation | **not measured** | B1, B2 |
 
 Two corrections made during this phase are recorded rather than hidden:
 1. The frequency stream had been estimated at 0.3 ms per frame (RD-04). Measurement showed ~2.4 ms per
@@ -79,13 +92,21 @@ still accepting GET, the hidden error box appearing on the upload page, and miss
 |---|---|---|
 | B1 | Submit the FaceForensics++ access form (https://github.com/ondyari/FaceForensics#access), ideally with an institutional e-mail and the guide named. Store the e-mailed script privately. | All accuracy experiments, the trained checkpoint, Mode B demo |
 | B2 | Submit the Celeb-DF v2 request (https://github.com/yuezunli/celeb-deepfakeforensics). | Cross-dataset evaluation (RQ4) |
-| B3 | On Kaggle, accept the DFDC competition rules with the account whose key is saved. Make sure the saved network secret is the legacy `kaggle.json` username + key (HTTP Basic), not a bearer-style token, or change the secret type to match. | DFDC development sample |
+| B3 | Optional now (mitigated by WildDeepfake). If a *Join / Late Submission* button appears on the DFDC competition page, accept the rules with the account whose token is saved. Revoke the token that was pasted in chat. | DFDC development sample |
 | B4 | Run notebooks on Kaggle/Colab T4 once data are there. No purchase is needed. | Fine-tuning (D), faster feature extraction |
 | B5 | Approve the Dataset D protocol and collect signed consent forms. | Synthetic OOD test set |
 | – | Fill author, guide and institution placeholders (`<…>`) in `paper/`, `README.md`, `docs/VIVA_PREPARATION.md`, `docs/SECURITY.md`. | Submission |
 | – | Review the branch and decide on merging into `main` (not done without approval). | Release |
 
 ## 6. Commands that complete the research once data are available
+WildDeepfake (reproduces every result above; ~1.5 h download + ~3 h CPU):
+```bash
+python -m ml.wilddeepfake index && python -m ml.wilddeepfake build && python -m ml.wilddeepfake split
+python -m ml.features --faces faces/wilddeepfake/<digest> --index faces/wilddeepfake/<digest>/wilddeepfake_{train,val,test}.csv --backbone efficientnet_b0 --out feats/wilddeepfake_efficientnet_b0
+python -m ml.experiments configs/experiments/wdf_main.json      # then wdf_baseline, wdf_ablations
+python -m ml.cv_select configs/cv/wdf_cv.json --var DATA=.
+```
+FF++ / Celeb-DF:
 ```bash
 python -m ml.prepare manifest --layout ffpp --root <FFPP> --out data/ffpp
 python -m ml.prepare manifest --layout celebdf --root <CELEBDF> --out data/celebdf --test-only --fake-ratio 0

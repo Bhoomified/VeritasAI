@@ -3,11 +3,11 @@
 Computationally efficient, evidence-based **deepfake video detection**: an undergraduate research
 project and a secure Django web application.
 
-> **Status (Phase 2).** The detection pipeline, training engines, calibration, web application and
-> CPU efficiency benchmarks are implemented and tested. **No trained detector exists yet**: the
-> benchmark datasets (FaceForensics++, Celeb-DF v2) need signed access requests that are pending,
-> so no detection accuracy is reported anywhere. See [docs/BLOCKERS.md](docs/BLOCKERS.md) and
-> [docs/FINAL_IMPLEMENTATION_REPORT.md](docs/FINAL_IMPLEMENTATION_REPORT.md).
+> **Status (Phase 2).** The pipeline, training engines, calibration, web application and CPU
+> benchmarks are implemented and tested. Detectors are trained and evaluated on **WildDeepfake**
+> (in-the-wild internet deepfakes). FaceForensics++ and Celeb-DF v2 access is still pending, so the
+> cross-dataset claim is untested. See [docs/FINAL_IMPLEMENTATION_REPORT.md](docs/FINAL_IMPLEMENTATION_REPORT.md)
+> and [docs/BLOCKERS.md](docs/BLOCKERS.md).
 
 ## Research idea
 One shared, ImageNet-pretrained **EfficientNet-B0** encodes the tracked face in 16 sampled frames.
@@ -30,7 +30,21 @@ states. The central claim is a **hypothesis under test**, not a finding.
 | **EfficientNet-B0 tri-stream (proposed)** | **4.61 M** | **6.16** | **192 ms** |
 | MobileNetV3-L tri-stream (light) | 3.49 M | 3.43 | 101 ms |
 
-Raw files: `results/benchmarks/`. Tables: `paper/generated/`. Detection accuracy: **pending data access**.
+Raw files: `results/benchmarks/`. Tables: `paper/generated/`.
+
+### Measured detection results (WildDeepfake official test split, 3 seeds, frozen features, CPU)
+| Model | Test ROC-AUC | Note |
+|---|---|---|
+| Phase-1 ResNeXt50 + LSTM | 0.717 ± 0.015 | 67.7 GMACs |
+| EfficientNet-B0 tri-stream (proposed) | 0.789 ± 0.015 | cross-validated selection |
+| EfficientNet-B0 + GRU | 0.792 ± 0.005 | cross-validated selection |
+| **EfficientNet-B0 + frame-probability averaging (deployed)** | **0.806 ± 0.001** | cross-validated selection |
+
+On this dataset the efficient encoder clearly beats the Phase-1 design. The extra tri-stream evidence
+does **not** beat simple frame averaging, and the frequency stream alone is near chance (0.57). At a 10 %
+target error on decided videos, the deployed model reports most test videos as *Inconclusive*. Details:
+`docs/EXPERIMENT_REGISTRY.md` (EXP-W1–W4). Checkpoints are not committed; the commands in
+`docs/FINAL_IMPLEMENTATION_REPORT.md` §6 reproduce them.
 
 ## Architecture
 ```mermaid

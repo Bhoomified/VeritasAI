@@ -25,6 +25,8 @@ generalise better at a fraction of the compute of heavier detectors.
 ml/            research + inference code (framework independent)
   datasets.py    registry, manifests, SHA-256, integrity, union-find grouping, leakage checks
   download.py    DFDC sample (Kaggle API, resumable), FF++ official splits, access instructions
+  wilddeepfake.py WildDeepfake (HF, Apache-2.0) -> face-strip cache, grouped split (index|build|split)
+  cv_select.py   grouped k-fold CV selection on the training split (EXP-WDF-CV)
   prepare.py     CLI: manifest | faces (config-hashed JPEG face-strip cache + per-video JSON)
   faces.py       sampling, YuNet/Haar detection, tracking, EMA smoothing, masks, FFT features
   features.py    frozen-backbone feature cache (+meta.json, checksums, resumable)
@@ -47,7 +49,7 @@ results/       committed RAW measurements (benchmarks, literature checks); runs/
 
 ## Commands
 ```bash
-python manage.py test tests            # full suite (64 tests, CPU, ~15 s)
+python manage.py test tests            # full suite (70 tests, CPU, ~45 s)
 python -m ml.benchmark --suite all     # reproduce efficiency numbers
 python -m ml.download instructions     # dataset access steps
 ```
@@ -60,11 +62,14 @@ docs/SECURITY.md · docs/INSTALL.md · docs/SYNTHETIC_DATASET.md · docs/DEMO_GU
 
 ## Environment notes
 * Cloud container: 4 vCPU Xeon @2.3 GHz, 15 GB RAM, no GPU. Network allowlist: PyPI,
-  download.pytorch.org, www.kaggle.com, api.crossref.org, arxiv, semanticscholar,
+  download.pytorch.org, www.kaggle.com, huggingface.co (+ its CDN hosts), api.crossref.org, arxiv, semanticscholar,
   openaccess.thecvf.com, raw/media.githubusercontent.com. ImageNet weights are cached in ~/.cache/torch.
 * YuNet: `ml/weights/face_detection_yunet_2023mar.onnx` (SHA-256 pinned in `ml/faces.py`; ignored by git;
   `python -c "from ml.faces import download_yunet; download_yunet()"`).
 * Tests set `VERITAS_OFFLINE=1` so no ImageNet weights are downloaded. CI fetches the SHA-pinned YuNet.
   OpenCV 5 has no Haar `CascadeClassifier`: without YuNet, preprocessing raises `DetectorUnavailable`.
 * Fixture-trained checkpoints are refused by inference unless `VERITAS_ALLOW_SYNTHETIC_CHECKPOINT=1` (tests only).
-* Paper numbers come only from `results/` via `python -m ml.report`. Detection accuracy: none yet (B1–B3).
+* Paper numbers come only from `results/` via `python -m ml.report`. Detection results exist for WildDeepfake only
+  (EXP-W1–W4; deployed = Approach A, RD-20). FF++/Celeb-DF still blocked (B1/B2). WildDeepfake caches live in
+  `faces/wilddeepfake/`, `feats/wilddeepfake_*` (ignored); `ml/wilddeepfake.py` rebuilds them. No further protocol
+  revision may be run on the WildDeepfake test split (EXPERIMENT_REGISTRY, EXP-WDF-CV §6).

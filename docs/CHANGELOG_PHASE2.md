@@ -22,6 +22,17 @@ Commit hashes are those on the remote branch. Later documentation commits are li
 | 5464e00 | feat(research) | `ml.report`: Markdown/LaTeX tables, latency chart, AUC-vs-cost plot with provenance; synthetic rows excluded; `gflops` key corrected to `gmacs` |
 | 43a0384 | docs(notebooks) | Kaggle/Colab notebooks aligned with config-hashed caches, results directory, fusion/modality-dropout ablations |
 
+
+## 2026-12-05 – WildDeepfake results
+* Added `ml/wilddeepfake.py` (streamed download, SHA-256 checks, strip cache, grouped split) and `ml/cv_select.py`
+  (grouped k-fold selection). `ml/train_head.py` gained `--fixed-epochs` and `--seed-select`, and
+  `ml/benchmark.py` gained `--suite checkpoints`.
+* Experiments EXP-W1–W4 run on CPU. The deployed checkpoint is Approach A (RD-20). The results tables, the CV
+  record and the dataset provenance are committed in `results/`.
+* Web: the research page reads `val_auc_best` and shows decided coverage; the landing page shows the measured
+  test AUC range; the hypothesis label is updated. `.gitignore` no longer hides `results/results.csv`.
+* Paper and docs updated with measured results and the negative fusion result.
+
 ## Behavioural changes relative to Phase 1
 * The decision is no longer a 0.5 threshold on an uncalibrated sigmoid. The threshold, calibration and
   inconclusive band come from validation and are stored in the checkpoint.

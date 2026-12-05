@@ -10,15 +10,34 @@ BLOCKED BY EXTERNAL ACCESS · NOT IMPLEMENTED.
 | 1 | 11 survey DOIs + 22 foundational references verified (Crossref/arXiv), abstracts reviewed | VERIFIED COMPLETE |
 | 2 | Dataset registry, manifests, SHA-256, integrity, union-find grouping, leakage checks, FF++ official split | VERIFIED COMPLETE (code + tests) |
 | 2 | FF++ / Celeb-DF / DFDC downloads | BLOCKED BY EXTERNAL ACCESS (B1–B3) |
+| 2 | WildDeepfake (Dataset E): 1,120 archives downloaded and SHA-256 verified, 7,314 sequences cached, grouped split, leakage check passed | VERIFIED COMPLETE |
 | 3 | YuNet preprocessing, tracking, smoothing, masks, quality, config-hashed caches | VERIFIED COMPLETE on synthetic video. Face-quality behaviour on real faces IMPLEMENTED BUT NOT YET VALIDATED |
-| 3 | Frozen-feature cache with meta/checksums/resume | IMPLEMENTED BUT NOT YET VALIDATED (needs real strips) |
-| 4–7 | Approaches A/B/C (cached) and D (fine-tune) training engines | VERIFIED COMPLETE as engineering (synthetic fixtures). No real trained model: BLOCKED |
+| 3 | Frozen-feature cache with meta/checksums/resume | VERIFIED COMPLETE on WildDeepfake (EfficientNet-B0 at 65 frames/s, ResNeXt50 at 22 frames/s on CPU) |
+| 4–7 | Approaches A/B/C on WildDeepfake: main runs, Phase-1 baseline, 13 ablations, grouped-CV selection, 3 seeds each | VERIFIED COMPLETE (EXP-W1–W4). D (fine-tuning) NOT RUN (no GPU) |
+| 7 | Deployed checkpoint (Approach A, cv-A seed 42; RD-20) runs end to end through `analyse_video` | VERIFIED COMPLETE (checkpoint not committed; reproducible from caches) |
 | 7 | Calibration (Platt/temperature), abstention, risk–coverage, bootstrap CI | VERIFIED COMPLETE (unit tests) |
 | 8 | Cross-dataset, synthetic Dataset D | BLOCKED BY EXTERNAL ACCESS (B2, B5) |
+| 8 | Robustness of the deployed model on the WildDeepfake test split (EXP-W5) | EXPERIMENT IN PROGRESS |
 | 9 | Benchmarks: params/GMAC/latency reproduced, ONNX 2.2×, INT8 negative result, 3-repeat variance, preprocessing stages | VERIFIED COMPLETE (BENCH-001..003, 005, 006). Preprocessing on real faces (BENCH-004) BLOCKED |
 | 10 | Orchestrator, model registry, frontend redesign (8 pages, strict CSP, rendered and screenshot-checked) | VERIFIED COMPLETE (22 web tests). Mode B UI with a real checkpoint IMPLEMENTED BUT NOT YET VALIDATED |
 | 11 | Security hardening, GitHub Actions CI | VERIFIED COMPLETE (tests; CI run on push) |
-| 12 | Paper (MD + LaTeX), docs, viva, demo guide, final report | Written. Accuracy sections BLOCKED (B1/B2). LaTeX not compiled here (no TeX) |
+| 12 | Paper (MD + LaTeX), docs, viva, demo guide, final report | WildDeepfake results written in. Cross-dataset sections BLOCKED (B1/B2). LaTeX not compiled here (no TeX) |
+
+## 2026-12-05 – session 2
+* DFDC stayed blocked (the Kaggle token works, but the account has not joined the finished competition). Adopted
+  **WildDeepfake** (authors' Hugging Face repository, Apache-2.0, not gated) as Dataset E (RD-17).
+* `ml/wilddeepfake.py` streams 72.8 GB archive by archive, verifies SHA-256, samples 16 frames per provided
+  face sequence and writes the standard strip cache. The split reproduces the published counts (7,314 sequences).
+* EXP-W1: on test, frame averaging (A) 0.806 beat the GRU (0.769) and the tri-stream model (0.776) despite their higher
+  val AUC. Diagnosis: the temporal heads overfit, and the 85-video validation set cannot separate the configurations.
+* EXP-W2: the Phase-1 ResNeXt50 + LSTM reached 0.717 at 11× the compute.
+* EXP-W3 ablations: frequency alone is near chance (0.572), gated was the weakest fusion, modality dropout helps.
+* EXP-W4 (pre-registered, disclosed post-hoc revision): grouped 5-fold CV on the training split. Test AUC A 0.806 ± 0.001,
+  B 0.792 ± 0.005, C 0.789 ± 0.015. Deployed: A (RD-20), via BENCH-007, an interleaved latency benchmark.
+* Web: the research page shows measured rows (the `val_auc_best` column was fixed), and the landing tile shows the measured
+  test AUC range. `ml.report` labels run variants.
+* Paper (MD + LaTeX) updated with Tables III–V and the discussion of RQ1–3 and RQ5. WildDeepfake DOI verified.
+* Tests: 70 pass (adapter, CV-protocol and isolation tests added).
 
 ## 2026-12-05 – session 1 (continued)
 * Web layer: orchestrator, model registry, security hardening and the full frontend committed. Pages

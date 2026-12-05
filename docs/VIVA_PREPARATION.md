@@ -9,8 +9,9 @@ each, which makes them expensive. VeritasAI takes three kinds of evidence (what 
 how it changes between frames, and its frequency spectrum) from *one* lightweight EfficientNet-B0. We
 measured 11× fewer multiply-accumulates and about 3.5× lower CPU latency than our Phase-1
 ResNeXt50-LSTM. The output is a calibrated decision that can say *Inconclusive*, rather than a
-yes/no verdict. Accuracy on FaceForensics++ and Celeb-DF is not measured yet: dataset access is
-pending, and we will not report numbers we have not measured."
+yes/no verdict. On the in-the-wild WildDeepfake benchmark, the efficient encoder beat our Phase-1
+model clearly (0.79–0.81 vs 0.72 AUC). But the extra streams did not beat simple frame averaging, so
+that is the model we deploy. Cross-dataset tests on FaceForensics++ and Celeb-DF are pending access."
 
 ## 2. Likely questions
 
@@ -108,6 +109,30 @@ Inconclusive band, the limitations on every result page, and the wording "statis
 proof". Synthetic data is only created with written consent and never imitates real third parties
 (docs/SYNTHETIC_DATASET.md).
 
+
+### WildDeepfake results
+**Q: Your proposed model lost to a simple baseline. Isn't the project a failure?**
+It is a negative result for one part of the hypothesis on one dataset, and we report it as such. The
+efficiency part held: the B0 encoder beat the Phase-1 model by 7–9 AUC points at 11× fewer MACs. The
+ablations show why fusion did not help: frequency evidence is near chance on heavily re-compressed
+internet video, and with only 507 training videos the temporal heads overfit. The cross-dataset test
+on FF++/Celeb-DF, which is where multi-stream evidence is expected to matter most, is still pending.
+
+**Q: You changed the selection protocol after seeing test results. Isn't that test-set tuning?**
+We changed it once, wrote the new protocol down before running it, and report both runs. The new
+protocol uses only the training split for every choice, and the deployed seed was fixed in advance.
+The ranking did not change (frame averaging stayed best), so the revision did not favour our model.
+No further revision will be run on that test set.
+
+**Q: Why does the app say Inconclusive so often?**
+The band is fitted so that at most about 10 % of decided videos are wrong on validation. At about 0.8
+AUC, that means abstaining on most videos. We prefer an honest "Inconclusive" to a confident wrong answer.
+
+**Q: Why WildDeepfake and not FF++?**
+FF++ and Celeb-DF need approved access forms, which are pending. DFDC needs Kaggle competition
+membership, which the finished competition no longer grants. WildDeepfake is released openly by its
+authors (Apache-2.0) and is harder, because it is real internet content.
+
 ## 3. Numbers to know by heart (all measured)
 | Quantity | Value | Source |
 |---|---|---|
@@ -118,10 +143,14 @@ proof". Synthetic data is only created with written consent and never imitates r
 | Frequency stream | 19.5 ms per video | BENCH-006 |
 | ONNX fp32 vs eager | 60.4 vs 132.1 ms (2.2×) | BENCH-003 |
 | Tests | see `python manage.py test tests` output | CI |
-| Detection accuracy | **not measured yet** (B1/B2) | – |
+| WildDeepfake test AUC: deployed A / tri-stream C / GRU B / Phase-1 | 0.806 / 0.789 / 0.792 / 0.717 | EXP-W2, W4 |
+| Frequency stream alone | 0.572 (near chance) | EXP-W3 |
+| Deployed model decides | 7.6 % of test videos (rest Inconclusive) | EXP-W4 |
+| Cross-dataset (FF++ → Celeb-DF) | **not measured** (B1/B2) | – |
 
 ## 4. Things not to say
-* Do not say "our model achieves X % accuracy". There is no such measurement yet.
+* Do not quote WildDeepfake numbers as FF++ or Celeb-DF results, and do not compare them with published FF++ accuracies.
+* Do not say the tri-stream model is our best model. On WildDeepfake it is not; frame averaging is.
 * Do not say "the gate explains why the video is fake".
 * Do not say "the timeline shows the manipulated frames".
 * Do not say "this proves the video is real/fake".

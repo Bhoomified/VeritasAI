@@ -5,8 +5,8 @@ say which one is running.
 
 | Mode | When | What the audience sees |
 |---|---|---|
-| **A – No trained model** (current state) | Before FF++ access and training | Real server-side upload validation (size, type, magic bytes) and privacy controls. Every analysis stops at the model-loading stage with **Model Unavailable**, before any face processing. The research page shows measured efficiency and "Accuracy: Pending". |
-| **B – Trained model** | After a `veritas-v3` checkpoint with real metrics exists | Calibrated decision, threshold and inconclusive band, gate weights, attention timeline. |
+| **A – No trained model** | No `MODEL_CHECKPOINT_PATH` set | Real server-side upload validation (size, type, magic bytes) and privacy controls. Every analysis stops at the model-loading stage with **Model Unavailable**, before any face processing. The research page shows measured efficiency and "Accuracy: Pending". |
+| **B – Trained model** (available now) | `MODEL_CHECKPOINT_PATH` points to the WildDeepfake checkpoint `…_frame_prob_cv-A.pt` (Approach A, RD-20) | Calibrated probability, threshold and inconclusive band, frame timeline. Most clips will be **Inconclusive**: the band is wide because the model reaches about 0.8 AUC. Approach A has no gate weights. |
 
 Never present Mode A as a detector. Never use a fixture-trained checkpoint: inference refuses it.
 
@@ -23,7 +23,7 @@ python manage.py migrate
 ```bash
 python manage.py createsuperuser
 ```
-* Mode B only: set `MODEL_CHECKPOINT_PATH` in `.env` and confirm `/dashboard/` shows the checkpoint card
+* Mode B only: rebuild or copy the deployed checkpoint (it is not in git; see `FINAL_IMPLEMENTATION_REPORT.md` §6), set `MODEL_CHECKPOINT_PATH` in `.env` and confirm `/dashboard/` shows the checkpoint card
   (version, backbone/head, calibration, test AUC).
 * Prepare 3–4 short clips **you have the right to use**: the team's own consented recordings, plus
   videos from the test split of a licensed dataset (shown locally only, never uploaded elsewhere).
@@ -55,8 +55,10 @@ python manage.py createsuperuser
    the password.
 
 ## Likely questions during the demo
-* *"Why is there no accuracy?"* Benchmark datasets require signed access forms (BLOCKERS B1/B2).
-  Synthetic fixtures only test code paths, and reporting them would be fabrication.
+* *"How accurate is it?"* On WildDeepfake's official test split, test AUC is 0.81 for the deployed model, and it decides
+  only about 8 % of videos at the chosen error target. FF++/Celeb-DF results are pending access. Never quote fixture runs.
+* *"Why is the demo model not the tri-stream model?"* On WildDeepfake the extra streams did not beat frame averaging,
+  and the pre-registered rule picked the cheapest model among equals (RD-20).
 * *"Is 91 % confidence the probability it is fake?"* Only when the checkpoint carries a validation
   calibration map. Otherwise the UI says "uncalibrated model score" and shows no confidence.
 * *"Can it tell which frames were manipulated?"* No. It is a video-level detector, and the timeline
