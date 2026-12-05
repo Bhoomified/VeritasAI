@@ -124,6 +124,26 @@ AUC, so the fitted measure should **not** be read as stream importance. The Suge
 (appearance 0.58, temporal 0.35, frequency 0.07) do follow the per-stream AUCs. All differences lie within the bootstrap
 CIs. Conclusion: no evidence that fuzzy fusion helps on these features, so it is not adopted (RD-06 unchanged).
 
+### EXP-Q1 – Static INT8 post-training quantisation of the deployed backbone · DONE (accuracy) · `results/quantization/`
+`python -m ml.quantize`: the cv-A checkpoint's EfficientNet-B0 is exported to ONNX and quantised with ONNX Runtime static
+QDQ (per-channel INT8 weights, UINT8 activations). Activation ranges are calibrated on WildDeepfake **validation** strips.
+The trained head, Platt calibration, threshold and band are unchanged. Variants were compared on validation, and only
+the best was evaluated on test (the default MinMax/all-ops spec was also run once on test before the comparison began,
+as the planned default).
+
+| Variant (calibration · ops quantised · strips) | val AUC fp32 → INT8 | test AUC fp32 → INT8 | test decision agreement |
+|---|---|---|---|
+| MinMax · all · 64 (planned default) | 0.802 → 0.518 | 0.808 → 0.484 | 74.6 % |
+| MinMax · Conv/Gemm/MatMul only · 64 | 0.802 → 0.563 | – | – |
+| Percentile · all · 64 / Entropy · Conv only · 64 | out of memory (15 GB) | – | – |
+| **Percentile · Conv/Gemm/MatMul only · 8** (best on val) | 0.802 → 0.719 | 0.808 → **0.659** [0.623, 0.697] | 91.2 % |
+
+The ORT fp32 export reproduces the PyTorch test AUC exactly (0.8081), so the loss comes from quantisation. Size:
+16.0 → 4.8 MB. Finding: post-training static INT8 is **not usable** for this EfficientNet-B0 (depthwise convolutions,
+SiLU and squeeze-excitation sigmoids are known to be quantisation-sensitive). Even the best variant loses 15 AUC points
+on test, and decision agreement hides this because most videos are Inconclusive in both. Latency is reported in BENCH-008.
+RD-14 stands: deploy ONNX Runtime fp32. Quantisation-aware training would need a GPU (future work).
+
 ### EXP-EX1 – Grounded explanation layer · DONE (functional) · `ml/explain.py`, RD-21
 Template sentences built only from the stored report; `verify()` rejects any text with a percentage or state that is not
 in the facts, or with proof/localisation claims (3 unit tests). Shown on the result page (screenshots kept locally).
@@ -155,6 +175,26 @@ margin 1.0 (`ml/eval_checkpoint.py`, EXP-X2).
 | EXP-X1 | Cross-dataset FF++ → Celeb-DF v2 (518 official test videos) for the final models | – | Celeb-DF | BLOCKED |
 | EXP-R1 | Robustness: JPEG q, blur, downscale, brightness on the FF++ test set | `ml/robustness.py` | FF++ | BLOCKED |
 | EXP-S1 | Synthetic Dataset D, evaluated separately, then as augmentation | `docs/SYNTHETIC_DATASET.md` | D | BLOCKED (B5) |
+
+### EXP-X2 results: frozen WildDeepfake checkpoints → Celeb-DF v2 (measured 2026-12-05) · `results/cross/`
+518 official Celeb-DF test videos (178 real, 340 fake), YuNet faces at the checkpoints' training margin 1.0, B0 or
+ResNeXt50 features. Checkpoints, calibration, threshold and band are frozen (`python -m ml.eval_checkpoint`).
+One deployed seed (42) per approach; no selection was made on Celeb-DF.
+
+| WildDeepfake model (EXP-W4 CV / EXP-W2) | WDF test AUC (this checkpoint) | Celeb-DF AUC [95 % CI] | Celeb-DF coverage / selective risk |
+|---|---|---|---|
+| A frozen B0 + frame-probability mean (deployed) | 0.808 | 0.654 [0.603, 0.708] | 4.8 % / 8.0 % |
+| B frozen B0 + GRU | 0.798 | 0.723 [0.674, 0.770] | 6.9 % / 22.2 % |
+| C tri-stream gated fusion | 0.769 | **0.741** [0.693, 0.785] | 7.3 % / 18.4 % |
+| Phase-1 baseline ResNeXt50 + LSTM | 0.721 | 0.617 [0.560, 0.667] | 7.5 % / 35.9 % |
+
+Paired video-level bootstrap (2 000 resamples, `results/cross/celebdf_paired_bootstrap_wdf_cv.json`): C − A = +0.086
+[+0.042, +0.131]; B − A = +0.067 [+0.032, +0.103]; C − B = +0.018 [−0.006, +0.043].
+**Finding.** The in-domain ranking reverses out of domain: the frame-averaging model that was best on WildDeepfake
+test is clearly worse on Celeb-DF than both temporal models, and the tri-stream model generalises best (not
+significantly better than the GRU). This is the generalisation part of the central hypothesis (RQ4), observed for
+one train/test pair and one seed per model; it is not a general proof. The deployment choice (RD-20) was made before
+this and is not revised on the basis of Celeb-DF (which would turn Celeb-DF into a selection set).
 
 ## WildDeepfake experiments (Dataset E; official test split; CPU, frozen features)
 Protocol: val = grouped 15 % of the official train split (85 source videos); test = official test split (806

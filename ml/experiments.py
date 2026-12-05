@@ -55,6 +55,7 @@ def main(argv=None):
     ap.add_argument("--var", action="append", default=[], help="KEY=VALUE substitution")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--results", default="results")
+    ap.add_argument("--shard", default="0/1", help="i/n: run only runs with index %% n == i (parallel workers)")
     a = ap.parse_args(argv)
     cfg = json.loads(Path(a.config).read_text())
     runs = expand(cfg, dict(v.split("=", 1) for v in a.var))
@@ -62,7 +63,10 @@ def main(argv=None):
     done = {json.loads(l)["hash"] for l in done_p.read_text().splitlines()} if done_p.exists() else set()
     print(f"{cfg['name']}: {len(runs)} runs")
     from .train_head import main as train
+    si, sn = map(int, a.shard.split("/"))
     for i, r in enumerate(runs):
+        if i % sn != si:
+            continue
         r.setdefault("--results", a.results)
         argv_ = to_argv(r)
         h = hashlib.sha256((cfg["name"] + " ".join(argv_)).encode()).hexdigest()[:16]

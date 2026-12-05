@@ -176,8 +176,16 @@ def calibrate(model, val, dev, target_risk, method="platt"):
 
 
 def append_results(results_dir, row):
+    """Append one run to results.jsonl/results.csv; an exclusive lock makes parallel workers safe."""
+    import fcntl
     results_dir = Path(results_dir)
     results_dir.mkdir(parents=True, exist_ok=True)
+    with open(results_dir / ".results.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        _append_locked(results_dir, row)
+
+
+def _append_locked(results_dir, row):
     with open(results_dir / "results.jsonl", "a") as f:
         f.write(json.dumps(row) + "\n")
     flat = {k: v for k, v in row.items() if not isinstance(v, (dict, list))}

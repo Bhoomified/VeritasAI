@@ -48,3 +48,4 @@ results/runs/
 results/benchmarks/onnx/
 datasets_raw/
 *.part
+results/.results.lock
