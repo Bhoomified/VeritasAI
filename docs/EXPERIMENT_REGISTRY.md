@@ -199,7 +199,7 @@ margin 1.0 (`ml/eval_checkpoint.py`, EXP-X2).
 | EXP-C4 | Frame count 5 / 8 / 10 / 16 (subsampled cache) + 20 (separate cache) | stage7_ablations | FF++ | DONE |
 | EXP-D1 | Fine-tuning: unfreeze 0 / 2 / 3 stages, B0 + attn | Kaggle notebook K2 (local package) | FF++ (GPU) | BLOCKED (B4: needs GPU) |
 | EXP-X1 | Cross-dataset FF++ → Celeb-DF v2 (518 official test videos) for the final models | `--cross` in all runs | Celeb-DF | DONE |
-| EXP-R1 | Robustness: JPEG q, blur, downscale, brightness on the FF++ test set | `ml/robustness.py` | FF++ | BLOCKED |
+| EXP-R1 | Robustness: JPEG q, blur, downscale, brightness, dropped frames on the FF++ test set (C gated, seed 42) | `ml/robustness.py` | FF++ | DONE |
 | EXP-S1 | Synthetic Dataset D, evaluated separately, then as augmentation | `docs/SYNTHETIC_DATASET.md` | D | BLOCKED (B5) |
 
 ### FF++ c23 results (EXP-A1, B0, C1–C4, X1; measured 2026-12-05) · `results/results.csv`, `results/per_method_ffpp.json`
@@ -243,6 +243,24 @@ claims therefore depend on the training data, and the hypothesis is not supporte
 (8) Selecting on FF++ val would pick learned fusion (val 0.744), which tests at 0.672. Validation over-estimates
 test by 3–7 points for the fusion heads, the same over-fitting pattern as EXP-W1 on 280 validation videos.
 The identical configuration run twice (stage 6 and stage 7 `amf`) gave identical numbers (deterministic pipeline).
+
+### EXP-R1 results: robustness of the FF++ tri-stream model (measured 2026-12-05) · `results/robustness_ffpp_C-gated.json`
+Checkpoint C gated, seed 42 (FF++ test AUC 0.692 in its run); 280 FF++ test videos; perturbations applied identically
+to both classes; calibration and threshold frozen. Single pass, no selection.
+
+| Perturbation | Level | Test AUC | Accuracy | EER | ECE |
+|---|---|---|---|---|---|
+| none | – | 0.698 | 0.657 | 0.371 | 0.068 |
+| JPEG quality | 70 / 50 / 30 | 0.657 / 0.676 / 0.669 | 0.614 / 0.618 / 0.614 | 0.375 / 0.346 / 0.371 | 0.064 / 0.080 / 0.065 |
+| Gaussian blur σ | 1 / 2 | 0.646 / 0.618 | 0.607 / 0.611 | 0.386 / 0.386 | 0.089 / 0.079 |
+| Downscale factor | 2 / 4 | 0.658 / 0.611 | 0.607 / 0.596 | 0.375 / 0.414 | 0.073 / 0.084 |
+| Brightness | −40 / +40 | 0.668 / 0.667 | 0.618 / 0.621 | 0.386 / 0.375 | 0.077 / 0.069 |
+| Dropped frames | 25 % / 50 % | 0.669 / 0.634 | 0.629 / 0.589 | 0.379 / 0.407 | 0.088 / 0.049 |
+
+Finding. Every perturbation lowers AUC by 3–9 points from an already weak clean level; blur σ 2 and 4× downscaling
+hurt most (−8 to −9), as on WildDeepfake (EXP-W5). JPEG effects are not monotonic in quality (q70 < q50), which at
+n = 280 is within noise. The clean value differs from the run's 0.692 because this evaluation re-applies the
+inference JPEG round trip to the already JPEG-coded test strips.
 
 ### EXP-B1 results: backbone × temporal grid on FF++ (measured 2026-12-05) · stage5 + stage5b
 Step 1 (`stage5_backbone_temporal`, 1 seed, `--no-test`): 30 combinations ranked by FF++ **val** AUC only. Top: ShuffleNetV2 +
