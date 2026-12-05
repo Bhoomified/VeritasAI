@@ -5,12 +5,13 @@
   <p>Every number on this page is read from raw result files committed to the repository. Where a result does not exist yet, this page says so.</p></div></div>
 
 <section class="card">
-  <div class="card-head"><h3>Hypothesis under test</h3><span class="pill warn"><svg class="icon sm"><use href="#i-flask"/></svg>not yet confirmed</span></div>
+  <div class="card-head"><h3>Hypothesis under test</h3><span class="pill warn"><svg class="icon sm"><use href="#i-flask"/></svg>{% if research.accuracy %}not supported in-domain so far · cross-dataset pending{% else %}not yet confirmed{% endif %}</span></div>
   <p>A lightweight tri-stream detector (appearance, temporal feature differences and FFT frequency evidence, all computed on
     <strong>one shared</strong> ImageNet-pretrained CNN) can be competitive with heavier spatio-temporal detectors and generalise
     better across datasets, at a fraction of their compute.</p>
-  <p class="small muted">Accuracy is measured on FaceForensics++ (c23), with cross-dataset evaluation on Celeb-DF v2 and the DFDC
-    sample. Model selection, calibration, the decision threshold and the inconclusive band are fitted on validation data only;
+  <p class="small muted">Accuracy so far is measured on WildDeepfake (in-the-wild internet videos, official test split). The planned
+    FaceForensics++ (c23) benchmark and the Celeb-DF v2 cross-dataset evaluation are pending dataset access. On WildDeepfake, the simple
+    frame-averaging baseline generalised better than the tri-stream model (see the table below). Model selection, calibration, the decision threshold and the inconclusive band are fitted on validation data only;
     test sets are evaluated once, after everything is frozen.</p>
 </section>
 
@@ -20,13 +21,15 @@
     {% else %}<span class="pill warn"><svg class="icon sm"><use href="#i-clock"/></svg>pending</span>{% endif %}</div>
   {% if research.experiments %}
   <div class="table-wrap"><table>
-    <thead><tr><th scope="col">Run</th><th scope="col">Approach</th><th scope="col">Data</th><th scope="col" class="num">Val AUC</th><th scope="col" class="num">Test AUC</th><th scope="col" class="num">Test EER</th><th scope="col" class="num">Test ECE</th></tr></thead>
+    <thead><tr><th scope="col">Run</th><th scope="col">Approach</th><th scope="col">Data</th><th scope="col" class="num">Val AUC</th><th scope="col" class="num">Test AUC</th><th scope="col" class="num">Test EER</th><th scope="col" class="num">Test ECE</th><th scope="col" class="num">Decided</th></tr></thead>
     <tbody>{% for e in research.experiments %}
       <tr><td class="nowrap">{{ e.run_id|truncatechars:28 }}</td><td>{{ e.approach }} · {{ e.backbone }}{% if e.head %} / {{ e.head }}{% endif %}</td>
         <td>{{ e.dataset|default:"—" }}</td>
-        <td class="num">{{ e.val_roc_auc|default:"—" }}</td><td class="num">{{ e.test_roc_auc|default:"—" }}</td><td class="num">{{ e.test_eer|default:"—" }}</td><td class="num">{{ e.test_ece|default:"—" }}</td></tr>
+        <td class="num">{{ e.val_auc_best|default:"—" }}</td><td class="num">{{ e.test_roc_auc|default:"—" }}</td><td class="num">{{ e.test_eer|default:"—" }}</td><td class="num">{{ e.test_ece|default:"—" }}</td><td class="num">{% if e.test_coverage %}{{ e.test_coverage|pct }}{% else %}—{% endif %}</td></tr>
     {% endfor %}</tbody>
   </table></div>
+  <p class="small muted">Test AUC is the mean ± standard deviation over 3 seeds. "Decided" is the share of test videos outside the
+    inconclusive band of the selected seed (the rest are reported as Inconclusive). Val AUC is the selected seed's validation AUC.</p>
   {% else %}
   <div class="empty"><svg class="icon"><use href="#i-lock"/></svg>
     <p>No benchmark accuracy has been measured yet. FaceForensics++ and Celeb-DF v2 require signed access forms, which are pending.

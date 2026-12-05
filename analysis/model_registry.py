@@ -67,6 +67,7 @@ def _research(stamp: float):
         with open(res, newline="") as f:     # synthetic-fixture runs verify code only: never shown as accuracy
             out["experiments"] = [r for r in csv.DictReader(f) if r.get("synthetic", "False") != "True"]
         out["sources"].append("results/results.csv")
+    out["accuracy"] = _accuracy_summary(out["experiments"])
     if out["backbones"]:
         base = next((r for r in out["backbones"] if r["model"] == "resnext50_32x4d"), None)
         for r in out["backbones"]:
@@ -77,6 +78,26 @@ def _research(stamp: float):
         for r in out["backbones"]:
             r["bar"] = round(100 * r["mean_ms"] / mx, 1)
     return out
+
+
+def _mean(cell):
+    """'0.8055±0.0070' -> 0.8055 (results.csv stores mean±sd over seeds)."""
+    try:
+        return float(str(cell).split("±")[0])
+    except (TypeError, ValueError):
+        return None
+
+
+def _accuracy_summary(rows) -> dict:
+    """Per dataset: number of configurations and the range of mean test AUC (in-domain test split)."""
+    by = {}
+    for r in rows:
+        auc = _mean(r.get("test_roc_auc"))
+        if auc is None:
+            continue
+        name = (r.get("dataset") or "").split("_")[0] or "unknown"
+        by.setdefault(name, []).append(auc)
+    return {k: {"n": len(v), "min": min(v), "max": max(v)} for k, v in by.items()}
 
 
 def research_summary() -> dict:

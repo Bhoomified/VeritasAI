@@ -94,7 +94,11 @@
     <div class="card stat"><div class="label">Compute per video</div><div class="value">{{ prop.gmacs_per_video|num:2 }}</div><div class="sub">GMACs vs {{ base.gmacs_per_video|num:2 }} for the baseline</div></div>
     <div class="card stat"><div class="label">Network latency (CPU)</div><div class="value">{{ prop.mean_ms|num:0 }} ms</div><div class="sub">vs {{ base.mean_ms|num:0 }} ms baseline · PyTorch eager</div></div>
     {% endwith %}
+    {% if research.accuracy.wilddeepfake %}{% with acc=research.accuracy.wilddeepfake %}
+    <div class="card stat"><div class="label">Test AUC · WildDeepfake</div><div class="value">{{ acc.min|num:2 }}–{{ acc.max|num:2 }}</div><div class="sub">{{ acc.n }} configuration{{ acc.n|pluralize }}, official test split. FaceForensics++ benchmark pending access.</div></div>
+    {% endwith %}{% else %}
     <div class="card stat"><div class="label">Detection accuracy</div><div class="value muted">Pending</div><div class="sub">Benchmark datasets awaiting access approval; no unverified number is shown.</div></div>
+    {% endif %}
   </div>
   {% else %}
   <div class="card empty"><svg class="icon"><use href="#i-gauge"/></svg><p>Benchmark results are not available in this deployment.</p></div>
