@@ -1,0 +1,16 @@
+# Exact versions used for the Phase 2 verification run (Linux x86_64, Python 3.13, CPU).
+Django==4.2.30
+matplotlib==3.11.2
+numpy==2.5.3
+onnx==1.23.2
+onnxruntime==1.29.0
+onnxscript==0.7.2
+opencv-python-headless==5.1.0.95
+pandas==3.0.5
+pillow==13.0.0.post1
+python-dotenv==1.2.3
+scikit-learn==1.9.1
+scipy==1.18.1
+tabulate==0.10.0
+torch==2.15.0
+torchvision==0.29.2

@@ -42,3 +42,9 @@ results.csv
 ml/weights/
 *.onnx
 *.npz
+
+# Phase 2 generated artefacts
+results/runs/
+results/benchmarks/onnx/
+datasets_raw/
+*.part
