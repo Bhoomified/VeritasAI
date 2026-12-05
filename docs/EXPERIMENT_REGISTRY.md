@@ -36,7 +36,7 @@ has 2.8× fewer MACs than ResNeXt50 but is *slower*. MACs do not predict CPU lat
 proposed model matches the briefing (4.61 M / 6.16) and meets the **< 500 ms CPU target** for the
 neural network alone. Versus the Phase-1 architecture: 6.4× fewer parameters, 11.0× fewer MACs,
 3.7× lower latency. The same eager model measured 132–141 ms inside BENCH-003. Run-to-run variance
-on this shared VM is about ±30 %, so BENCH-005 repeats the suite 3 times.
+on this shared VM is up to ±30 % (BENCH-005).
 
 ### BENCH-003 – Runtime optimisation of the tri-stream model · DONE · `results/benchmarks/bench_onnx_20261205T074549.json` (40 repeats; replicate of `…074444.json`)
 | Runtime | ms mean ± std | p50 | p95 | max \|Δlogit\| vs PyTorch | Size (MB) |
@@ -50,9 +50,52 @@ on this shared VM is about ±30 %, so BENCH-005 repeats the suite 3 times.
 smaller but 7× slower (ConvInteger kernels without VNNI acceleration on this CPU), so it is not deployed.
 Static INT8 with calibration data is future work and needs real faces.
 
-### BENCH-004 – Preprocessing latency (decode + YuNet + crop, JPEG + FFT) · PENDING real face videos
-Synthetic fixture videos contain no faces. The number will be measured on DFDC/FF++ clips and
-reported separately from the neural-network latency.
+### BENCH-004 – Preprocessing latency on real face videos · PENDING real face videos
+Decode + YuNet + tracking cost depends on video resolution and on how many frames contain faces.
+It will be measured on DFDC/FF++ clips and reported separately from the neural-network latency.
+BENCH-006 gives the content-independent stages and a no-face upper/lower reference.
+
+### BENCH-005 – Latency reproducibility (3 repeats) · DONE · `results/benchmarks/bench005_summary.json` (raw: `results/benchmarks/repeats/`)
+Three sequential, independent runs of the backbone and detector suites on the same VM (20 timed runs each).
+
+| Model | Mean of means (ms) | Range of run means | Max p95 |
+|---|---|---|---|
+| MobileNetV3-Small | 35.1 | 30.2 – 38.1 | 45.0 |
+| ShuffleNetV2 ×1.0 | 49.8 | 44.7 – 56.7 | 61.9 |
+| MobileNetV3-Large | 108.1 | 100.4 – 120.2 | 130.8 |
+| EfficientNet-B0 | 202.6 | 172.6 – 222.7 | 277.2 |
+| EfficientNet-B4 | 559.7 | 530.0 – 584.1 | 643.7 |
+| ResNeXt50-32×4d | 563.0 | 466.5 – 643.1 | 690.6 |
+| ResNeXt50-BiLSTM (Phase-1) | 733.9 | 725.7 – 741.7 | 875.7 |
+| EfficientNet-B0 + GRU (B) | 217.7 | 209.0 – 233.9 | 303.0 |
+| **EfficientNet-B0 tri-stream (C)** | **212.5** | 209.1 – 216.2 | 253.3 |
+| MobileNetV3-L tri-stream (C, light) | 109.1 | 100.5 – 114.6 | 130.4 |
+
+**Findings.** Run means vary by up to 31 % (ResNeXt50) on this shared VM, so single-run latency
+differences under ~30 % must not be interpreted. The rankings are stable in every run. Phase-1
+baseline / tri-stream latency ratio: 3.36, 3.51, 3.49 (mean **3.45×**). ResNeXt50 / EfficientNet-B0
+backbone ratio: 2.70, 3.03, 2.60 (mean 2.78×). The paper reports BENCH-005 means with ranges, and
+BENCH-001/002 as the first run.
+
+### BENCH-006 – Preprocessing stage costs · DONE · `results/benchmarks/bench_preprocess_20261205T082046.json`
+16 frames, 224 px. JPEG and FFT stages use a fixed random array (their cost does not depend on content).
+Decode/detect uses a synthetic 640×360, 300-frame, 12 fps MPEG-4 Part 2 (`mp4v`) video **without faces**, so it measures
+decoding plus YuNet on every sampled frame but no tracking or cropping work.
+
+| Stage | ms per video (mean ± std) |
+|---|---|
+| JPEG q95 round trip (train/serve parity) | 16.6 ± 0.3 |
+| FFT radial profile, 64 bins | 19.5 ± 1.8 |
+| FFT profile + 4 band descriptors | 23.4 ± 0.7 |
+| Decode + YuNet detection, 16 frames (no faces present) | 193.4 ± 23.3 |
+
+**Findings.** (1) RD-04 had estimated the frequency stream at "≈0.3 ms per frame". That estimate was
+**wrong by an order of magnitude**: the original numpy implementation measured 36–41 ms per video
+(≈2.4 ms per frame, ad hoc runs on 2026-12-05 with stdout only, not saved). Switching to a
+single-precision, multi-threaded `scipy.fft` path and one vectorised `bincount` halved it to
+19.5 ms (max |Δ| of the z-scored profile 6e-4). The frequency stream therefore costs about 10 % of
+the tri-stream network's latency. It is cheap, but not free. (2) Decoding plus face detection costs
+about as much as the neural network itself, so end-to-end latency must always be reported separately.
 
 ## Detection experiments (all BLOCKED BY EXTERNAL ACCESS – see BLOCKERS B1–B3)
 | ID | Question | Config | Data | Status |
