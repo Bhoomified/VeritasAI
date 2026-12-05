@@ -261,6 +261,26 @@ B 0.786), so the rule chooses by latency. In an interleaved benchmark of the tra
 network latencies were A 181, B 185, C 189 and baseline 587\,ms. The A--B--C differences are within
 run-to-run noise but follow from construction, and A is deployed.
 
+\begin{table}[t]
+\centering\footnotesize
+\caption{Robustness of the deployed model (cv-A, seed 42) on the WildDeepfake test split. Perturbations are
+applied identically to both classes; calibration and threshold are frozen.}
+\label{tab:rob}
+\begin{tabular}{llrr}
+\toprule
+Perturbation & Level & Test AUC & ECE\\
+\midrule
+none & -- & 0.807 & 0.121\\
+JPEG quality & 70 / 50 / 30 & 0.795 / 0.782 / 0.765 & 0.123 / 0.139 / 0.156\\
+blur $\sigma$ & 1 / 2 & 0.786 / 0.740 & 0.147 / 0.188\\
+downscale & 2$\times$ / 4$\times$ & 0.785 / 0.752 & 0.140 / 0.173\\
+brightness & $-40$ / $+40$ & 0.800 / 0.796 & 0.132 / 0.112\\
+dropped frames & 25 / 50\,\% & 0.803 / 0.798 & 0.123 / 0.126\\
+\bottomrule
+\end{tabular}
+\end{table}
+Accuracy degrades gradually; blur and 4$\times$ downscaling hurt most, and calibration degrades with them.
+
 \section{Discussion}
 \textbf{RQ1.} Frozen B0 features with any head beat frozen ResNeXt50 features with an LSTM by 7--9 AUC
 points at 11$\times$ fewer MACs (both frozen; not a comparison with fine-tuned state of the art).

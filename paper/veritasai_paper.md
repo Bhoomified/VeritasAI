@@ -279,8 +279,23 @@ by latency. In an interleaved benchmark of the trained checkpoints (BENCH-007, n
 latencies were A 181, B 185, C 189 and baseline 587 ms; the A–B–C differences are within run-to-run
 noise but follow from construction. The deployed model is A.
 
-**Table VI. Robustness of the deployed model** (perturbations applied to test face crops before the
-JPEG round trip; calibration frozen). *In progress; filled from `results/robustness_wdf_cv-A.json`.*
+**Table VI. Robustness of the deployed model** (cv-A, seed 42; perturbations applied identically to real
+and fake test face crops before the JPEG round trip; calibration and threshold frozen;
+`results/robustness_wdf_cv-A.json`).
+
+| Perturbation | Level | Test AUC | Accuracy | EER | ECE |
+|---|---|---|---|---|---|
+| none | – | 0.807 | 0.723 | 0.269 | 0.121 |
+| JPEG quality | 70 / 50 / 30 | 0.795 / 0.782 / 0.765 | 0.706 / 0.682 / 0.658 | 0.275 / 0.294 / 0.314 | 0.123 / 0.139 / 0.156 |
+| Gaussian blur σ | 1 / 2 | 0.786 / 0.740 | 0.690 / 0.630 | 0.278 / 0.326 | 0.147 / 0.188 |
+| Downscale factor | 2 / 4 | 0.785 / 0.752 | 0.691 / 0.646 | 0.279 / 0.318 | 0.140 / 0.173 |
+| Brightness | −40 / +40 | 0.800 / 0.796 | 0.720 / 0.711 | 0.277 / 0.272 | 0.132 / 0.112 |
+| Dropped frames | 25 % / 50 % | 0.803 / 0.798 | 0.708 / 0.713 | 0.278 / 0.274 | 0.123 / 0.126 |
+
+Accuracy degrades gradually rather than collapsing. Blur and 4× downscaling hurt most (−5 to −7 AUC points),
+and calibration degrades with them (ECE up to 0.19), so the validation-fitted band is less reliable on
+degraded video. The clean value (0.807) differs slightly from Table III (0.808) because this evaluation
+re-applies the inference JPEG round trip to the already JPEG-coded test strips.
 
 ## VI. Discussion
 **RQ1 (accuracy cost of efficiency).** On WildDeepfake there is none relative to the Phase-1

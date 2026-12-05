@@ -129,7 +129,7 @@ details in `results/runs/` (not committed; checkpoints not committed).
 | EXP-W2 | Phase-1 baseline reproduced: ResNeXt50 features + LSTM | `configs/experiments/wdf_baseline.json` | DONE 2026-12-05 |
 | EXP-W3 | Approach C ablations (streams, fusion, modality dropout, aux loss, frames, temperature scaling); analysis only, original protocol | `configs/experiments/wdf_ablations.json` | DONE 2026-12-05 |
 | EXP-W4 | **EXP-WDF-CV**: grouped 5-fold CV selection (pre-registered below) | `configs/cv/wdf_cv.json`, `ml/cv_select.py` | DONE 2026-12-05 (`results/cv/wdf_cv.json`) |
-| EXP-W5 | Robustness of the deployed checkpoint (JPEG, blur, downscale, brightness, frame drop) on the WildDeepfake test split | `ml/robustness.py` | EXPERIMENT IN PROGRESS |
+| EXP-W5 | Robustness of the deployed checkpoint (JPEG, blur, downscale, brightness, frame drop) on the WildDeepfake test split | `ml/robustness.py` | DONE 2026-12-05 (`results/robustness_wdf_cv-A.json`) |
 
 ### EXP-W1 results (measured 2026-12-05)
 | Approach | Head | Val AUC (selected seed) | Test AUC (mean ± sd, 3 seeds) | Test acc | Test EER | Test ECE |
@@ -176,6 +176,21 @@ motion 0.700, frequency 0.506; mean gate weights 0.73 / 0.16 / 0.12.
 **Deployment (RD-20):** CV AUCs are within 0.01, so the rule selects by latency; BENCH-007 orders A < B < C, and
 the deployed checkpoint is A (cv-A, seed 42). Checkpoints are not committed. `python -m ml.cv_select configs/cv/wdf_cv.json --var DATA=.`
 reproduces them from the feature caches.
+
+### EXP-W5 results: robustness of the deployed checkpoint (measured 2026-12-05)
+| Perturbation | Level | Test AUC | Accuracy | EER | ECE |
+|---|---|---|---|---|---|
+| none | – | 0.807 | 0.723 | 0.269 | 0.121 |
+| JPEG quality | 70 / 50 / 30 | 0.795 / 0.782 / 0.765 | 0.706 / 0.682 / 0.658 | 0.275 / 0.294 / 0.314 | 0.123 / 0.139 / 0.156 |
+| Gaussian blur σ | 1 / 2 | 0.786 / 0.740 | 0.690 / 0.630 | 0.278 / 0.326 | 0.147 / 0.188 |
+| Downscale factor | 2 / 4 | 0.785 / 0.752 | 0.691 / 0.646 | 0.279 / 0.318 | 0.140 / 0.173 |
+| Brightness | −40 / +40 | 0.800 / 0.796 | 0.720 / 0.711 | 0.277 / 0.272 | 0.132 / 0.112 |
+| Dropped frames | 25 % / 50 % | 0.803 / 0.798 | 0.708 / 0.713 | 0.278 / 0.274 | 0.123 / 0.126 |
+
+Accuracy degrades gradually rather than collapsing. Blur and 4× downscaling hurt most (−5 to −7 AUC points),
+and calibration degrades with them (ECE up to 0.19), so the validation-fitted band is less reliable on
+degraded video. The clean value (0.807) differs slightly from Table III (0.808) because this evaluation
+re-applies the inference JPEG round trip to the already JPEG-coded test strips.
 
 ### EXP-WDF-CV protocol (pre-registered 2026-12-05, before any run of it)
 This revision was written **after** the EXP-W1 test results were seen. It is reported as a post-hoc protocol

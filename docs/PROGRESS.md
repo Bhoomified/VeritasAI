@@ -17,7 +17,7 @@ BLOCKED BY EXTERNAL ACCESS · NOT IMPLEMENTED.
 | 7 | Deployed checkpoint (Approach A, cv-A seed 42; RD-20) runs end to end through `analyse_video` | VERIFIED COMPLETE (checkpoint not committed; reproducible from caches) |
 | 7 | Calibration (Platt/temperature), abstention, risk–coverage, bootstrap CI | VERIFIED COMPLETE (unit tests) |
 | 8 | Cross-dataset, synthetic Dataset D | BLOCKED BY EXTERNAL ACCESS (B2, B5) |
-| 8 | Robustness of the deployed model on the WildDeepfake test split (EXP-W5) | EXPERIMENT IN PROGRESS |
+| 8 | Robustness of the deployed model on the WildDeepfake test split (EXP-W5) | VERIFIED COMPLETE (AUC 0.807 clean → 0.740 at blur σ 2; gradual degradation) |
 | 9 | Benchmarks: params/GMAC/latency reproduced, ONNX 2.2×, INT8 negative result, 3-repeat variance, preprocessing stages | VERIFIED COMPLETE (BENCH-001..003, 005, 006). Preprocessing on real faces (BENCH-004) BLOCKED |
 | 10 | Orchestrator, model registry, frontend redesign (8 pages, strict CSP, rendered and screenshot-checked) | VERIFIED COMPLETE (22 web tests). Mode B UI with a real checkpoint IMPLEMENTED BUT NOT YET VALIDATED |
 | 11 | Security hardening, GitHub Actions CI | VERIFIED COMPLETE (tests; CI run on push) |

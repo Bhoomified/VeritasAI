@@ -36,7 +36,7 @@ GitHub Actions with `DEBUG=False`.
 | 7 | Unified evaluation (AUC, PR-AUC, EER, ECE, Brier, risk–coverage, bootstrap CI, 3 seeds) | VERIFIED COMPLETE (unit tests) | `ml/evaluation.py` |
 | 8 | Calibration + abstention + 7 result states | VERIFIED COMPLETE (unit tests); thresholds on real data BLOCKED | `ml/evaluation.py`, `ml/inference.decide` |
 | 9 | WildDeepfake experiments: main, baseline, 13 ablations, CV selection | VERIFIED COMPLETE | EXP-W1–W4 in `docs/EXPERIMENT_REGISTRY.md` |
-| 9a | Robustness of the deployed model (EXP-W5) | EXPERIMENT IN PROGRESS | `ml/robustness.py` |
+| 9a | Robustness of the deployed model (EXP-W5) | VERIFIED COMPLETE: test AUC 0.807 clean; JPEG q30 0.765; blur σ 2 0.740; 4× downscale 0.752; brightness ±40 ≥ 0.796; 50 % dropped frames 0.798 | `results/robustness_wdf_cv-A.json` |
 | 9b | FF++ experiments and cross-dataset FF++ → Celeb-DF (EXP-A1 … EXP-X1) | BLOCKED BY EXTERNAL ACCESS | configs in `configs/experiments/stage*.json` |
 | 10 | Benchmarks: params, GMACs, CPU latency (mean/std/p50/p95), 3-repeat variance, preprocessing stages, ONNX parity, INT8 | VERIFIED COMPLETE | BENCH-001/002/003/005/006 in `results/benchmarks/` |
 | 10a | Preprocessing latency on real face videos | BLOCKED BY EXTERNAL ACCESS | BENCH-004 |
