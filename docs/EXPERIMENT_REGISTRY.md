@@ -141,8 +141,34 @@ as the planned default).
 The ORT fp32 export reproduces the PyTorch test AUC exactly (0.8081), so the loss comes from quantisation. Size:
 16.0 → 4.8 MB. Finding: post-training static INT8 is **not usable** for this EfficientNet-B0 (depthwise convolutions,
 SiLU and squeeze-excitation sigmoids are known to be quantisation-sensitive). Even the best variant loses 15 AUC points
-on test, and decision agreement hides this because most videos are Inconclusive in both. Latency is reported in BENCH-008.
+on test, and decision agreement hides this because most videos are Inconclusive in both. Latency: BENCH-008.
 RD-14 stands: deploy ONNX Runtime fp32. Quantisation-aware training would need a GPU (future work).
+
+### BENCH-008 – Static INT8 vs fp32 backbone latency · DONE · `results/benchmarks/bench_int8_static_20261205T193350.json`
+EfficientNet-B0 of cv-A, 16 frames, ONNX Runtime, 4 threads, idle CPU, 5 rotated rounds × 20 runs:
+fp32 52.3 ms (sd of rounds 1.5); static INT8 MinMax/all ops 45.3 ms (2.1), i.e. 13 % faster but AUC 0.48;
+static INT8 Percentile/Conv-only 134.3 ms (7.5), i.e. 2.6× slower, because the inserted QuantizeLinear/DequantizeLinear pairs
+around the non-quantised SiLU/sigmoid ops cost more than the INT8 convolutions save (VNNI is available on this CPU).
+
+### EXP-OF1 – Optical-flow motion stream: cost and feasibility · DONE (cost) · `results/benchmarks/bench_flow_20261205T193307.json`
+`python -m ml.benchmark --suite flow --strip <WildDeepfake strip>` (idle CPU, 4 threads, 16 frame pairs at 224², 20 runs):
+
+| Motion evidence | ms per 16-pair video | GMACs |
+|---|---|---|
+| feature differences of cached B0 features (ours) | 0.01 | ≈ 0 |
+| OpenCV DIS ultrafast / fast / medium | 4.2 / 24.8 / 55.5 | – |
+| OpenCV Farnebäck | 115.1 | – |
+| RAFT-small, 4 / 12 refinement iterations (torchvision, weights do not affect cost) | 580.9 / 1 023.6 | 52.7 / 140.6 |
+
+Feasibility analysis. (1) Flow is defined between **consecutive** frames. Our caches hold 16 frames spread over the clip,
+so a flow stream needs 16 extra decoded frames per video and a new face-strip cache. WildDeepfake's raw frame archives were
+deleted after strip extraction to stay within disk limits, so a flow accuracy experiment would require re-downloading
+them (FF++ videos are still available locally). (2) The flow field still has to be encoded, e.g. by a second CNN as in
+survey S8. A second B0 would add about 6.15 GMACs and about 180 ms (BENCH-001), roughly doubling network cost, and RAFT-small
+alone costs 9–23× the whole B0 backbone in MACs. (3) The classical DIS flow is cheap (4–55 ms) but would need its own
+encoder too. Conclusion: a flow stream would cost at least as much again as the entire current detector; the
+feature-difference stream is effectively free. RD-03 is kept. An accuracy comparison (DIS-fast + small CNN on FF++)
+is left as future work, and no accuracy claim is made in either direction.
 
 ### EXP-EX1 – Grounded explanation layer · DONE (functional) · `ml/explain.py`, RD-21
 Template sentences built only from the stored report; `verify()` rejects any text with a percentage or state that is not
@@ -166,7 +192,7 @@ margin 1.0 (`ml/eval_checkpoint.py`, EXP-X2).
 |---|---|---|---|---|
 | EXP-A1 | Frame-level baseline (mean prob / mean logit / max), frozen B0 | `configs/experiments/stage4_baselines.json` | FF++ c23 | DONE |
 | EXP-B0 | Phase-1 baseline reproduced: ResNeXt50 features + LSTM | stage4_baselines | FF++ c23 | DONE |
-| EXP-B1 | Backbone × temporal grid (MBV3-S/L, ShuffleNetV2, B0, ResNeXt50 × mean/max/LSTM/GRU/TCN/attn) | `stage5_backbone_temporal.json` | FF++ c23 | BLOCKED |
+| EXP-B1 | Backbone × temporal grid (MBV3-S/L, ShuffleNetV2, B0, ResNeXt50 × mean/max/LSTM/GRU/TCN/attn) | `stage5_backbone_temporal.json` + stage5b | FF++ c23 | DONE |
 | EXP-C1 | Tri-stream, gated, md 0.2, aux 0.3, 3 seeds | `stage6_tristream.json` | FF++ → Celeb-DF | DONE |
 | EXP-C2 | Stream ablations a, m, f, am, af, mf, amf | `stage7_ablations.json` | FF++ → Celeb-DF | DONE |
 | EXP-C3 | Fusion concat / equal / learned / gated; no modality dropout; no aux loss | stage7_ablations | FF++ | DONE |
@@ -217,6 +243,24 @@ claims therefore depend on the training data, and the hypothesis is not supporte
 (8) Selecting on FF++ val would pick learned fusion (val 0.744), which tests at 0.672. Validation over-estimates
 test by 3–7 points for the fusion heads, the same over-fitting pattern as EXP-W1 on 280 validation videos.
 The identical configuration run twice (stage 6 and stage 7 `amf`) gave identical numbers (deterministic pipeline).
+
+### EXP-B1 results: backbone × temporal grid on FF++ (measured 2026-12-05) · stage5 + stage5b
+Step 1 (`stage5_backbone_temporal`, 1 seed, `--no-test`): 30 combinations ranked by FF++ **val** AUC only. Top: ShuffleNetV2 +
+mean 0.741, ShuffleNetV2 + max 0.738, MobileNetV3-S + attention 0.737 (then MobileNetV3-S mean/max/TCN 0.734–0.736). B0
+heads 0.683–0.713; ResNeXt50 heads 0.590–0.651 (lowest of all backbones). Step 2 (stage5b, the top 3 by val, 3 seeds, test and Celeb-DF read once):
+
+| Model | GMACs / CPU ms (BENCH-001) | val AUC | FF++ test AUC | Celeb-DF AUC | test coverage |
+|---|---|---|---|---|---|
+| ShuffleNetV2 ×1.0 + mean | 2.30 / 50 | 0.741 | **0.700 ± 0.002** | 0.642 ± 0.003 | 17.5 % |
+| ShuffleNetV2 ×1.0 + max | 2.30 / 50 | 0.740 | 0.689 ± 0.007 | 0.617 ± 0.004 | 24.3 % |
+| MobileNetV3-Small + attention | 0.88 / 35 | 0.741 | 0.642 ± 0.006 | **0.717 ± 0.008** | 13.9 % |
+
+Findings. With frozen ImageNet features, the two cheapest backbones beat EfficientNet-B0 and ResNeXt50 on FF++ validation.
+ShuffleNetV2 + mean gave the best FF++ test AUC of all frozen models (0.700, vs 0.669 for the B0 tri-stream and 0.627 for the Phase-1
+baseline), at 2.7× fewer MACs than B0 and 29× fewer than ResNeXt50. MobileNetV3-S + attention transferred best to Celeb-DF (0.717)
+despite lower FF++ test AUC. The project's selection rule (within 0.01 of the best val AUC → lowest latency; best val over all
+FF++ runs = learned fusion 0.744) would choose a MobileNetV3-S model. These are frozen-feature results: shallower
+ImageNet features seem to retain more low-level manipulation evidence than deeper ones, which is a hypothesis, not a tested claim.
 
 ### EXP-X2 results: frozen WildDeepfake checkpoints → Celeb-DF v2 (measured 2026-12-05) · `results/cross/`
 518 official Celeb-DF test videos (178 real, 340 fake), YuNet faces at the checkpoints' training margin 1.0, B0 or
