@@ -1,6 +1,6 @@
 % VeritasAI -- IEEE conference draft. Compile: pdflatex veritasai && pdflatex veritasai
-% DRAFT 2026-12-05: method, protocol and compute sections are measured; detection accuracy is
-% pending dataset access. Tables III-V must be filled ONLY from results/results.csv via ml.report.
+% DRAFT 2026-12-05: every number is measured. Detection results: WildDeepfake (in-domain).
+% FF++ / Celeb-DF (cross-dataset) pending access. Numbers come ONLY from results/ (see ml.report).
 \documentclass[conference]{IEEEtran}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
@@ -32,9 +32,13 @@ threshold and abstention band map that score to one of seven reported result sta
 CPU, the full detector has 4.61\,M parameters and needs 6.16\,GMACs per 16-frame video, against
 29.28\,M and 67.65\,GMACs for a ResNeXt50-BiLSTM baseline (11.0$\times$ fewer multiply-accumulates).
 Its mean network latency is 212\,ms against 734\,ms (3.45$\times$, mean of three repeated runs). The
-frequency stream adds 19.5\,ms per video. We fix an identity-safe protocol in advance: FaceForensics++
-c23 with official splits, validation-only selection, calibration and thresholds, and cross-dataset
-testing on the 518 official Celeb-DF~v2 test videos. Detection results are pending dataset access.
+frequency stream adds 19.5\,ms per video. On the in-the-wild WildDeepfake benchmark (official test
+split, three seeds), every EfficientNet-B0 head clearly outperformed the reproduced ResNeXt50-LSTM
+baseline (test ROC-AUC 0.79--0.81 against 0.72). The tri-stream fusion, however, did not improve on simple
+averaging of per-frame probabilities (0.789$\pm$0.015 against 0.806$\pm$0.001 after cross-validated
+selection). The frequency stream alone was close to chance, and at a 10\,\% target selective risk the
+deployed model abstains on most test videos. Cross-dataset evaluation on FaceForensics++ and
+Celeb-DF~v2 is pending dataset access.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -59,12 +63,16 @@ motion and frequency evidence cost one feature subtraction and one FFT per frame
 variants in one code path; (ii) a compute account (parameters, GMACs, latency dispersion over repeated
 runs, preprocessing, ONNX Runtime and INT8) against the project's Phase-1 ResNeXt50-BiLSTM;
 (iii) a pre-registered leakage-safe protocol; (iv) a deployed application that outputs calibrated,
-abstaining decisions. We do not claim state-of-the-art accuracy.
+abstaining decisions; (v) an in-the-wild evaluation on WildDeepfake~\cite{wdf} with ablations, a
+disclosed post-hoc revision of the selection protocol and a negative result for the fusion design.
+We do not claim state-of-the-art accuracy.
 
 \section{Related Work}
 \textbf{Benchmarks.} FaceForensics++~\cite{ffpp} manipulates 1{,}000 YouTube sources with four methods
 at three compression levels and has official pair splits. Celeb-DF~v2~\cite{celebdf} provides
-higher-quality swaps and an official 518-video test list. DFDC~\cite{dfdc} is a large, diverse corpus.
+higher-quality swaps and an official 518-video test list. DFDC~\cite{dfdc} is a large, diverse corpus. WildDeepfake~\cite{wdf} collects 707
+internet videos (7,314 face sequences) with an official split by source video; its authors describe it
+as more challenging than laboratory-generated benchmarks.
 \textbf{Spatio-temporal detectors.} CNN-RNN pipelines~\cite{guera} aggregate frame features with LSTMs,
 as did our Phase-1 ResNeXt50~\cite{resnext} baseline. Attention-based~\cite{mat} and lip-motion~\cite{lips}
 models improve generalisation at higher cost. In the survey, S8 and S11~\cite{s8,s11} fuse several
@@ -115,7 +123,14 @@ Evidence}, $|p-t|<b$ gives \emph{Inconclusive}, and otherwise the result is \emp
 Unavailable}, \emph{Analysis Failed}) never carry a score.
 
 \section{Experimental Protocol}
-\textbf{Data.} FaceForensics++ c23 with the official pair split (360/70/70 pairs). Training and
+\textbf{Data used.} FaceForensics++, Celeb-DF~v2 and DFDC could not yet be obtained, so all detection
+results use WildDeepfake~\cite{wdf}: 7,314 face sequences (3,805 real, 3,509 fake) from 707 internet
+videos, with an official train/test split by source video and author-provided $224\times224$ crops.
+One sequence is one sample (16 uniformly sampled frames, JPEG q95 round trip). Validation is a 15\,\%
+slice of the official training split grouped by source video (5,520/988/806 sequences from
+507/85/115 videos). Archives were checked against their published SHA-256. YuNet boxes cover 0.97 of the
+crop side, so the deployed pipeline re-crops uploads with YuNet at margin 1.0.
+\textbf{Planned data (pending).} FaceForensics++ c23 with the official pair split (360/70/70 pairs). Training and
 validation are capped at 1:1 fakes per real (method-stratified). Celeb-DF~v2 contributes only its 518
 official test videos. Other splits group videos by every involved identity (union-find), and
 preparation aborts on any leak.
@@ -125,10 +140,15 @@ last 2--3 backbone stages.
 \textbf{Training.} AdamW (lr $2\cdot10^{-3}$, wd $10^{-2}$), one-cycle schedule, batch 64, at most 40
 epochs, early stopping on validation AUC (patience 8), gradient clipping 1.0, class-weighted BCE,
 15\,\% frame dropout and 5\,\% feature noise; seeds 42--44. The deployed seed has the best validation AUC.
+\textbf{Revised selection (post hoc).} After the first WildDeepfake test evaluation, one pre-registered
+revision was run and is reported alongside the original. Epochs, hidden size and weight decay are
+chosen by grouped 5-fold cross-validation on the training split, with fixed epoch counts and the
+cheapest candidate within 0.005 of the best. Each approach is retrained on the full training split, the
+deployed seed (42) is fixed in advance, validation only calibrates, and test is evaluated once.
 \textbf{Metrics.} ROC-AUC with a 95\,\% video-level bootstrap CI, PR-AUC, EER, threshold metrics, ECE
 (15 bins), Brier score, and coverage and selective risk, as mean$\pm$std over seeds.
-\textbf{Selection.} Among configurations within 0.01 validation AUC of the best, the fastest on CPU is
-deployed. Test and cross-dataset sets are evaluated once.
+\textbf{Selection.} Among configurations within 0.01 validation AUC (revised: mean CV AUC) of the best,
+the fastest on CPU is deployed. Test and cross-dataset sets are evaluated once.
 \textbf{Compute.} One $16\times3\times224\times224$ video on a Xeon @\,2.30\,GHz, 4 threads (PyTorch 2.15,
 ONNX Runtime 1.29). GMACs are FlopCounter FLOPs/2. Each suite has 3 warm-up and 20--40 timed runs, and
 the whole suite is repeated three times.
@@ -194,39 +214,74 @@ network, so end-to-end latency will be reported separately on real face videos.
 in the same session (maximum logit difference $3.7\cdot10^{-9}$). Dynamic INT8 reduced size from 18.4 to
 5.4\,MB but was 7$\times$ slower (950\,ms), a negative result.
 
-\subsection{Detection performance (pending dataset access)}
+\subsection{Detection performance on WildDeepfake}
 \begin{table}[t]
 \centering\footnotesize
-\caption{FF++ c23 test and Celeb-DF~v2 (518 videos) results, mean$\pm$std over three seeds. \emph{Pending.}}
+\caption{WildDeepfake official test split (806 sequences), mean$\pm$std over seeds 42--44. Orig.: early
+stopping and seed choice on validation. CV: grouped 5-fold CV on the training split. Cov.: share of test
+videos outside the inconclusive band (deployed seed).}
 \label{tab:acc}
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{llrrrr}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{llrrrrr}
 \toprule
-App. & Backbone / head & Test AUC & EER & ECE & CDF AUC\\
+App. & Backbone / head (protocol) & Sel. AUC & Test AUC & EER & ECE & Cov.\\
 \midrule
-A & B0 / frame mean & \pending & \pending & \pending & \pending\\
-B & ResNeXt50 / LSTM & \pending & \pending & \pending & \pending\\
-B & B0 / best head & \pending & \pending & \pending & \pending\\
-C & B0 / tri-stream & \pending & \pending & \pending & \pending\\
-C & MBV3-L / tri-stream & \pending & \pending & \pending & \pending\\
-D & B0 fine-tuned & \pending & \pending & \pending & \pending\\
+B & ResNeXt50 / LSTM (orig.) & 0.805 & 0.717$\pm$0.015 & 0.342 & 0.083 & 25.8\,\%\\
+A & B0 / frame prob. (orig.) & 0.807 & 0.806$\pm$0.007 & 0.267 & 0.123 & 9.6\,\%\\
+B & B0 / GRU (orig.) & 0.836 & 0.769$\pm$0.031 & 0.297 & 0.132 & 16.1\,\%\\
+C & B0 / tri-stream (orig.) & 0.842 & 0.776$\pm$0.004 & 0.290 & 0.117 & 39.6\,\%\\
+A & B0 / frame prob. (CV, deployed) & 0.791 & \textbf{0.806$\pm$0.001} & 0.266 & 0.122 & 7.6\,\%\\
+B & B0 / GRU (CV) & 0.786 & 0.792$\pm$0.005 & 0.276 & 0.098 & 20.5\,\%\\
+C & B0 / tri-stream (CV) & 0.790 & 0.789$\pm$0.015 & 0.278 & 0.113 & 21.1\,\%\\
 \bottomrule
 \end{tabular}
 \end{table}
-Table~\ref{tab:acc}, the stream and fusion ablations (Table~IV) and the calibration and risk--coverage
-analysis (Table~V) will be generated by \texttt{ml.report} from the experiment log once
-FaceForensics++ and Celeb-DF~v2 access is granted.
+\begin{table}[t]
+\centering\footnotesize
+\caption{Tri-stream ablations on WildDeepfake (original protocol, analysis only), test AUC.}
+\label{tab:abl}
+\begin{tabular}{lr@{\qquad}lr}
+\toprule
+Streams & AUC & Variant & AUC\\
+\midrule
+a & 0.770 & gated (pre-reg.) & 0.776\\
+m & 0.724 & concat & 0.792\\
+f & 0.572 & equal & 0.800\\
+a+m & 0.793 & learned & 0.794\\
+a+f & 0.780 & no modality dropout & 0.752\\
+m+f & 0.777 & no auxiliary loss & 0.774\\
+a+m+f & 0.776 & 8 frames & 0.765\\
+\bottomrule
+\end{tabular}
+\end{table}
+Deployed-seed test AUC with 95\,\% bootstrap CI: A 0.808 [0.779, 0.837], B 0.798 [0.762, 0.827], C 0.769
+[0.733, 0.800]. With the band fitted for 10\,\% validation selective risk, A, B and C decide 7.6, 20.5 and
+21.1\,\% of test videos (selective risk 8.2, 10.9 and 15.9\,\%). CV AUCs lie within 0.01 (A 0.791, C 0.790,
+B 0.786), so the rule chooses by latency. In an interleaved benchmark of the trained checkpoints the
+network latencies were A 181, B 185, C 189 and baseline 587\,ms. The A--B--C differences are within
+run-to-run noise but follow from construction, and A is deployed.
 
 \section{Discussion}
-To be written after the detection results exist. The questions are fixed in advance: the accuracy cost
-of the 11$\times$ MAC reduction (RQ1), temporal versus frame-level aggregation (RQ2), stream
-complementarity (RQ3), FF++$\rightarrow$Celeb-DF generalisation (RQ4), calibration and abstention (RQ5),
-and the value of fine-tuning (RQ6). Negative outcomes, such as frequency evidence acting as a
-compression shortcut or gate collapse onto appearance, will be reported.
+\textbf{RQ1.} Frozen B0 features with any head beat frozen ResNeXt50 features with an LSTM by 7--9 AUC
+points at 11$\times$ fewer MACs (both frozen; not a comparison with fine-tuned state of the art).
+\textbf{RQ2.} Under single-split selection the GRU and tri-stream heads overfit (training loss
+0.03--0.30 while validation loss rose), and a validation lead that was not significant under a grouped
+bootstrap became a test deficit. CV selection chose 5 epochs, stabilised the GRU (seed std 0.031$\rightarrow$0.005)
+and narrowed the gap to frame averaging without reversing it.
+\textbf{RQ3.} Motion carries signal (0.724 alone; a+m 0.793 vs a 0.770). Frequency alone is near chance on
+re-compressed internet video (0.572), and the gate weights appearance most (0.73/0.16/0.12). Gated fusion
+was the weakest variant, modality dropout mattered, and no variant exceeded frame averaging.
+\textbf{RQ5.} Platt scaling gives ECE 0.10--0.12. At about 0.8 AUC a 10\,\% selective-risk target forces
+wide bands, so the deployed model abstains on 92\,\% of test videos, and the band transfers only
+approximately (8--16\,\% selective risk on test).
+\textbf{Pending.} RQ4 (cross-dataset) needs FaceForensics++ and Celeb-DF~v2. RQ6 (fine-tuning) needs a GPU.
 
 \section{Limitations and Ethics}
 The detector is video-level and does not localise manipulations. Attention weights are not
 localisation. Only the most prominent face is analysed. Latency was measured on one shared virtual CPU.
+WildDeepfake provides author-cropped sequences rather than full videos, so uploads see a slightly
+different crop distribution. Its validation split is small (85 source videos), and the CV revision was
+decided after seeing test results; it is disclosed and reported alongside the original protocol.
 Datasets are used under research licences and are not redistributed. A consented synthetic test set is
 planned under a protocol that forbids impersonating non-consenting people. The deployed application
 keeps uploads private, presents results as statistical evidence rather than proof, and refuses to
@@ -234,9 +289,12 @@ decide without a validated, calibrated checkpoint.
 
 \section{Conclusion}
 VeritasAI takes appearance, temporal-difference and frequency evidence from one shared EfficientNet-B0.
-It needs 11.0$\times$ fewer MACs and runs 3.45$\times$ faster on CPU than a ResNeXt50-BiLSTM baseline, and
-its frequency stream costs about 10\,\% of network latency. Whether the efficiency carries an acceptable
-accuracy cost, and whether the design generalises better, remains to be measured.
+It needs 11.0$\times$ fewer MACs and runs 3.45$\times$ faster on CPU than a ResNeXt50-BiLSTM baseline. On
+WildDeepfake it also outperformed that baseline architecture (test AUC $\approx$0.79 vs 0.72). The extra
+streams did not pay off, however: averaging frame probabilities on the same encoder was at least as
+accurate (0.806) and is deployed, and frequency evidence was near chance on re-compressed internet
+video. The efficiency part of the hypothesis is supported in-domain and the multi-stream part is not.
+The cross-dataset part awaits FaceForensics++ and Celeb-DF~v2.
 
 \section*{Acknowledgment}
 $\langle$ACKNOWLEDGEMENTS$\rangle$
@@ -255,6 +313,7 @@ $\langle$ACKNOWLEDGEMENTS$\rangle$
 \bibitem{s11} Ariyabalan S. A. and S. Sudha, ``Multi-modal deep learning framework for fake news, image manipulation and deepfake video detection,'' in \emph{Proc. IEEE ACROSET}, 2026, pp. 1--6, doi: 10.1109/ACROSET70960.2026.11742565.
 \bibitem{ffpp} A. R\"ossler, D. Cozzolino, L. Verdoliva, C. Riess, J. Thies, and M. Nie{\ss}ner, ``FaceForensics++: Learning to detect manipulated facial images,'' in \emph{Proc. ICCV}, 2019, arXiv:1901.08971.
 \bibitem{celebdf} Y. Li, X. Yang, P. Sun, H. Qi, and S. Lyu, ``Celeb-DF: A large-scale challenging dataset for DeepFake forensics,'' in \emph{Proc. CVPR}, 2020, arXiv:1909.12962.
+\bibitem{wdf} B. Zi, M. Chang, J. Chen, X. Ma, and Y.-G. Jiang, ``WildDeepfake: A challenging real-world dataset for deepfake detection,'' in \emph{Proc. 28th ACM Int. Conf. Multimedia}, 2020, pp. 2382--2390, doi: 10.1145/3394171.3413769.
 \bibitem{dfdc} B. Dolhansky \emph{et al.}, ``The DeepFake Detection Challenge (DFDC) dataset,'' arXiv:2006.07397, 2020.
 \bibitem{guera} D. G\"uera and E. J. Delp, ``Deepfake video detection using recurrent neural networks,'' in \emph{Proc. AVSS}, 2018, doi: 10.1109/AVSS.2018.8639163.
 \bibitem{resnext} S. Xie, R. Girshick, P. Doll\'ar, Z. Tu, and K. He, ``Aggregated residual transformations for deep neural networks,'' in \emph{Proc. CVPR}, 2017, arXiv:1611.05431.
