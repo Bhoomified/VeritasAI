@@ -97,6 +97,12 @@ single-precision, multi-threaded `scipy.fft` path and one vectorised `bincount` 
 the tri-stream network's latency. It is cheap, but not free. (2) Decoding plus face detection costs
 about as much as the neural network itself, so end-to-end latency must always be reported separately.
 
+### BENCH-007 – Trained checkpoints, interleaved · DONE · `results/benchmarks/bench_checkpoints_20261205T144517.json`
+Network only (backbone + head, batch 1, 16 frames, 4 threads), 5 rounds × 20 runs, rotated order:
+A 181.1 ms (sd of round means 27.4), B 184.5 (30.1), C 189.0 (17.7), Phase-1 ResNeXt50 + LSTM 586.5 (41.7).
+A, B and C differ by less than the round-to-round noise. The baseline is 3.1–3.2× slower. The single-shot
+`cpu_ms_video` column in `results.csv` (5 timed runs) is too noisy for model choice and is not used for it.
+
 ## Detection experiments on FF++ / Celeb-DF (BLOCKED BY EXTERNAL ACCESS – see BLOCKERS B1–B2)
 | ID | Question | Config | Data | Status |
 |---|---|---|---|---|
@@ -120,9 +126,10 @@ details in `results/runs/` (not committed; checkpoints not committed).
 | ID | Question | Config | Status |
 |---|---|---|---|
 | EXP-W1 | Approaches A (frame prob / logit), B (B0 + GRU), C (pre-registered tri-stream), 3 seeds, early stopping and seed selection on val | `configs/experiments/wdf_main.json` | DONE 2026-12-05 (results below) |
-| EXP-W2 | Phase-1 baseline reproduced: ResNeXt50 features + LSTM | `configs/experiments/wdf_baseline.json` | EXPERIMENT IN PROGRESS |
-| EXP-W3 | Approach C ablations (streams, fusion, modality dropout, aux loss, frames, temperature scaling); analysis only, original protocol | `configs/experiments/wdf_ablations.json` | QUEUED |
-| EXP-W4 | **EXP-WDF-CV**: grouped 5-fold CV selection (pre-registered below) | `configs/cv/wdf_cv.json`, `ml/cv_select.py` | QUEUED |
+| EXP-W2 | Phase-1 baseline reproduced: ResNeXt50 features + LSTM | `configs/experiments/wdf_baseline.json` | DONE 2026-12-05 |
+| EXP-W3 | Approach C ablations (streams, fusion, modality dropout, aux loss, frames, temperature scaling); analysis only, original protocol | `configs/experiments/wdf_ablations.json` | DONE 2026-12-05 |
+| EXP-W4 | **EXP-WDF-CV**: grouped 5-fold CV selection (pre-registered below) | `configs/cv/wdf_cv.json`, `ml/cv_select.py` | DONE 2026-12-05 (`results/cv/wdf_cv.json`) |
+| EXP-W5 | Robustness of the deployed checkpoint (JPEG, blur, downscale, brightness, frame drop) on the WildDeepfake test split | `ml/robustness.py` | EXPERIMENT IN PROGRESS |
 
 ### EXP-W1 results (measured 2026-12-05)
 | Approach | Head | Val AUC (selected seed) | Test AUC (mean ± sd, 3 seeds) | Test acc | Test EER | Test ECE |
@@ -136,6 +143,39 @@ Diagnosis (post hoc, from saved histories and predictions): B and C overfit (tra
 rises from ~0.53 to 0.8–1.7, best epoch 5–15); A (3.8 k parameters) does not. The val lead of C over A is not
 significant (grouped bootstrap 95 % CI of the AUC difference −0.024…+0.084); on test A is better (CI −0.083…+0.004).
 The gate weights 59–89 % on appearance. Under the production selection rule the deployed model is B (GRU).
+
+### EXP-W2 result (measured 2026-12-05)
+Phase-1 baseline (frozen ResNeXt50 features + LSTM): val AUC 0.805, **test AUC 0.717 ± 0.015**, accuracy 0.651,
+EER 0.342, ECE 0.083, 67.66 GMACs per video. It is clearly below all EfficientNet-B0 approaches at 11× the compute.
+
+### EXP-W3 results (analysis only; test AUC mean ± sd over 3 seeds)
+| Variant of the tri-stream model | Test AUC | | Variant | Test AUC |
+|---|---|---|---|---|
+| appearance only | 0.770 ± 0.006 | | gated fusion (pre-registered) | 0.776 ± 0.004 |
+| motion only | 0.724 ± 0.012 | | concat fusion | 0.792 ± 0.007 |
+| frequency only | 0.572 ± 0.003 | | equal fusion | 0.800 ± 0.018 |
+| appearance + motion | 0.793 ± 0.010 | | learned fusion | 0.794 ± 0.019 |
+| appearance + frequency | 0.780 ± 0.012 | | no modality dropout | 0.752 ± 0.031 |
+| motion + frequency | 0.777 ± 0.016 | | no auxiliary loss | 0.774 ± 0.017 |
+| 8 frames instead of 16 | 0.765 ± 0.021 | | temperature scaling instead of Platt | 0.776 ± 0.004 (ECE 0.085) |
+
+Reading: on these heavily re-compressed internet videos the frequency stream alone is close to chance
+(val 0.613, test 0.572), consistent with the compression-shortcut risk noted in RD-05. Motion carries some
+signal on its own. No variant beats the frame-averaging baseline A (0.806).
+
+### EXP-W4 results: EXP-WDF-CV (measured 2026-12-05)
+| Approach | Chosen by CV (fixed epochs) | Mean CV AUC (5 grouped folds) | Test AUC (mean ± sd, seeds 42–44) | Test AUC, deployed seed 42 [95 % CI] | Test EER | Test ECE | Decided on test (seed 42) | Selective risk on decided |
+|---|---|---|---|---|---|---|---|---|
+| A frame_prob | 20 epochs, wd 0.1 | 0.791 ± 0.020 | **0.806 ± 0.001** | 0.808 [0.779, 0.837] | 0.266 | 0.122 | 7.6 % | 8.2 % |
+| B GRU | 5 epochs, hid 64, wd 0.1, drop 0.5 | 0.786 ± 0.025 | 0.792 ± 0.005 | 0.798 [0.762, 0.827] | 0.276 | 0.098 | 20.5 % | 10.9 % |
+| C tri-stream gated | 5 epochs, hid 128, wd 0.1, drop 0.5 | 0.790 ± 0.033 | 0.789 ± 0.015 | 0.769 [0.733, 0.800] | 0.278 | 0.113 | 21.1 % | 15.9 % |
+
+Compared with EXP-W1, CV selection removed most of the seed instability of B (sd 0.031 → 0.005) and narrowed
+the A–C gap (0.030 → 0.017), but did not reverse it. Tri-stream test stream AUCs (seed 42): appearance 0.757,
+motion 0.700, frequency 0.506; mean gate weights 0.73 / 0.16 / 0.12.
+**Deployment (RD-20):** CV AUCs are within 0.01, so the rule selects by latency; BENCH-007 orders A < B < C, and
+the deployed checkpoint is A (cv-A, seed 42). Checkpoints are not committed. `python -m ml.cv_select configs/cv/wdf_cv.json --var DATA=.`
+reproduces them from the feature caches.
 
 ### EXP-WDF-CV protocol (pre-registered 2026-12-05, before any run of it)
 This revision was written **after** the EXP-W1 test results were seen. It is reported as a post-hoc protocol

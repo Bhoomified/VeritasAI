@@ -83,11 +83,19 @@ def efficiency_rows(bb, models):
     return rows_b, rows_m
 
 
+def variant(r) -> str:
+    """Head plus what distinguishes the run: the --tag suffix of run_id and a non-default frame count."""
+    head, rid = r.get("head", ""), r.get("run_id", "")
+    tag = rid.split(head, 1)[1].lstrip("_") if head and head in rid else ""
+    frames = str(r.get("frames", ""))
+    return head + (f" [{tag}]" if tag else "") + (f" [{frames} frames]" if frames and frames != "16" else "")
+
+
 def accuracy_rows(runs):
     rows = []
     for r in runs:
         cross = [k for k in r if k.startswith("cross") and k.endswith("_roc_auc")]
-        rows.append([r.get("approach", ""), r.get("backbone", ""), r.get("head", ""), r.get("dataset", ""),
+        rows.append([r.get("approach", ""), r.get("backbone", ""), variant(r), r.get("dataset", ""),
                      r.get("val_auc_best", "--")] + [r.get(c) or "--" for c, _ in ACC_COLS]
                     + ["; ".join(f"{k.split('_')[0]} {r[k]}" for k in cross) or "--",
                        r.get("gmacs", r.get("gflops", "--")) or "--"])

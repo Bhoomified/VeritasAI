@@ -7,7 +7,13 @@
   ],
   "latency_backbones.png": [
    "results/benchmarks/bench_backbones_20261205T074339.json"
+  ],
+  "accuracy": [
+   "results/results.csv"
+  ],
+  "auc_vs_cost.png": [
+   "results/results.csv"
   ]
  },
- "real_runs": 0
+ "real_runs": 21
 }
