@@ -357,3 +357,17 @@ class ReportTests(SimpleTestCase):
             with self.assertRaises(FileNotFoundError):
                 faces_dir(d)
             self.assertEqual(faces_dir(d, "bbb").name, "bbb")
+
+
+class FolderLayoutTests(SimpleTestCase):
+    def test_multi_identity_fakes_join_both_groups(self):
+        from ml.datasets import assign_groups, rows_folders
+        with tempfile.TemporaryDirectory() as d:
+            for rel in ("real/p01_a.mp4", "real/p02_a.mp4", "real/p03_a.mp4", "fake/p01+p02_0.mp4"):
+                (Path(d) / rel).parent.mkdir(parents=True, exist_ok=True)
+                (Path(d) / rel).write_bytes(b"x")
+            rows = assign_groups(rows_folders(d, "synthD"))
+            g = {Path(r.video_path).stem: r.group for r in rows}
+            self.assertEqual(g["p01_a"], g["p02_a"])
+            self.assertEqual(g["p01_a"], g["p01+p02_0"])
+            self.assertNotEqual(g["p03_a"], g["p01_a"])

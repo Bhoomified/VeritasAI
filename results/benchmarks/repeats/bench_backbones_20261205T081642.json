@@ -1,0 +1,113 @@
+{
+ "env": {
+  "utc": "2026-12-05T08:16:01.791166+00:00",
+  "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "logical_cpus": 4,
+  "torch_threads": 4,
+  "torch": "2.15.0+cu132",
+  "onnxruntime": "1.29.0",
+  "opencv": "5.1.0",
+  "python": "3.13.18"
+ },
+ "config": {
+  "suite": "backbones",
+  "backbones": [
+   "mobilenet_v3_small",
+   "mobilenet_v3_large",
+   "shufflenet_v2_x1_0",
+   "efficientnet_b0",
+   "efficientnet_b4",
+   "resnext50_32x4d"
+  ],
+  "frames": 16,
+  "size": 224,
+  "threads": 4,
+  "warmup": 3,
+  "repeats": 20,
+  "repeats_pre": 5,
+  "video": null,
+  "checkpoint": null,
+  "out": "results/benchmarks/repeats"
+ },
+ "backbones": [
+  {
+   "model": "mobilenet_v3_small",
+   "params_M": 0.927008,
+   "gmacs_per_video": 0.878345216,
+   "feature_dim": 576,
+   "mean_ms": 38.07292970002436,
+   "std_ms": 3.203874961367872,
+   "p50_ms": 36.706305500047165,
+   "p95_ms": 45.008692900250935,
+   "min_ms": 34.611191999829316,
+   "repeats": 20,
+   "warmup": 3
+  },
+  {
+   "model": "mobilenet_v3_large",
+   "params_M": 2.971952,
+   "gmacs_per_video": 3.42529536,
+   "feature_dim": 960,
+   "mean_ms": 120.17844899994543,
+   "std_ms": 6.190679599868762,
+   "p50_ms": 119.58580800001073,
+   "p95_ms": 130.75811219996467,
+   "min_ms": 110.01832400006606,
+   "repeats": 20,
+   "warmup": 3
+  },
+  {
+   "model": "shufflenet_v2_x1_0",
+   "params_M": 1.253604,
+   "gmacs_per_video": 2.302143872,
+   "feature_dim": 1024,
+   "mean_ms": 56.74197905002529,
+   "std_ms": 3.2970263659166457,
+   "p50_ms": 55.880754500094554,
+   "p95_ms": 61.91532865004775,
+   "min_ms": 53.175192000253446,
+   "repeats": 20,
+   "warmup": 3
+  },
+  {
+   "model": "efficientnet_b0",
+   "params_M": 4.007548,
+   "gmacs_per_video": 6.152556032,
+   "feature_dim": 1280,
+   "mean_ms": 212.48100954994698,
+   "std_ms": 16.73090101078615,
+   "p50_ms": 207.13376849994347,
+   "p95_ms": 251.91761114979272,
+   "min_ms": 195.8668019997276,
+   "repeats": 20,
+   "warmup": 3
+  },
+  {
+   "model": "efficientnet_b4",
+   "params_M": 17.548616,
+   "gmacs_per_video": 24.030694912,
+   "feature_dim": 1792,
+   "mean_ms": 565.0292409500025,
+   "std_ms": 32.6608782156594,
+   "p50_ms": 554.5460325001841,
+   "p95_ms": 624.6896853998123,
+   "min_ms": 518.213883000044,
+   "repeats": 20,
+   "warmup": 3
+  },
+  {
+   "model": "resnext50_32x4d",
+   "params_M": 22.979904,
+   "gmacs_per_video": 67.654909952,
+   "feature_dim": 2048,
+   "mean_ms": 643.1233206500337,
+   "std_ms": 34.067791832262,
+   "p50_ms": 634.176594499877,
+   "p95_ms": 690.546059950384,
+   "min_ms": 601.104806999956,
+   "repeats": 20,
+   "warmup": 3
+  }
+ ]
+}

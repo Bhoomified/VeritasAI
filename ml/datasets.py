@@ -150,8 +150,10 @@ def rows_folders(root, dataset="custom"):
     rows = []
     for sub, lab in (("real", 0), ("fake", 1)):
         for p in _videos(Path(root) / sub):
-            # convention: <source-id>_<anything>.mp4 so a fake and its authentic source share a group
-            rows.append(VideoRecord(str(p), lab, method=sub, dataset=dataset, identities=p.stem.split("_")[0]))
+            # convention: <id>[+<id>...]_<anything>.mp4 – every person a video involves (e.g. target+source
+            # of a face swap) is listed before the first "_", so all their videos share one split group
+            ids = "|".join(i for i in p.stem.split("_")[0].split("+") if i)
+            rows.append(VideoRecord(str(p), lab, method=sub, dataset=dataset, identities=ids))
     return rows
 
 

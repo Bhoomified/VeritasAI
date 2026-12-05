@@ -184,9 +184,17 @@ def suite_onnx(a, model=None, label="EfficientNet-B0 tri-stream gated fusion (Ap
 
 def suite_preprocess(a):
     from .faces import FaceCropper, PreprocessConfig, extract_face_track, freq_features, jpeg_roundtrip
+    # content-independent stage costs on a fixed array (always measured)
+    x = np.random.default_rng(0).integers(0, 255, (a.frames, a.size, a.size, 3), dtype=np.uint8)
+    rows = [{"stage": "jpeg_q95_roundtrip", "frames": a.frames, **latency(lambda: jpeg_roundtrip(x, 95), a.warmup, a.repeats)},
+            {"stage": "freq_features_64", "frames": a.frames, **latency(lambda: freq_features(x), a.warmup, a.repeats)},
+            {"stage": "freq_features_64+4", "frames": a.frames,
+             **latency(lambda: freq_features(x, extras=True), a.warmup, a.repeats)}]
+    for r in rows:
+        print(f"{r['stage']:22s} {r['mean_ms']:.1f}±{r['std_ms']:.1f} ms per {a.frames}-frame video")
     if not a.video:
-        print("preprocess suite skipped (no --video)")
-        return []
+        print("decode/detect timing skipped (no --video)")
+        return rows
     cfg = PreprocessConfig(num_frames=a.frames)
     cropper = FaceCropper(config=cfg)
     ts, tf, tr = [], [], None
@@ -201,7 +209,7 @@ def suite_preprocess(a):
            "decode_detect_crop_mean_ms": statistics.fmean(ts), "decode_detect_crop_std_ms": statistics.pstdev(ts),
            "jpeg_fft_mean_ms": statistics.fmean(tf), "face_ratio": tr.face_ratio, "repeats": a.repeats_pre}
     print(row)
-    return [row]
+    return rows + [row]
 
 
 def main(argv=None):

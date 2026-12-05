@@ -22,6 +22,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import scipy.fft as sfft
 
 YUNET_FILE = "face_detection_yunet_2023mar.onnx"
 YUNET_URLS = [
@@ -334,17 +335,20 @@ def freq_features(faces, bins=64, extras=False):
     Up-sampling and blending in face-swap/GAN pipelines leave spectral traces
     (Durall et al. 2020; Frank et al. 2020; Qian et al. 2020).
     Returns float32 [T, bins (+4)]."""
-    S = faces.shape[1]
+    T, S = faces.shape[0], faces.shape[1]
     gray = faces.astype(np.float32).mean(-1)
-    gray = gray - gray.mean(axis=(1, 2), keepdims=True)
-    power = np.abs(np.fft.fftshift(np.fft.fft2(gray), axes=(-2, -1))) ** 2
-    spec = np.log1p(np.sqrt(power))
+    gray -= gray.mean(axis=(1, 2), keepdims=True)
+    # single-precision, multi-threaded FFT (BENCH-006: 2.3x faster than numpy's complex128 path,
+    # max |difference| of the z-scored profile 6e-4)
+    mag = np.abs(sfft.fftshift(sfft.fft2(gray, workers=-1), axes=(-2, -1)))
+    spec = np.log1p(mag).reshape(T, -1)
     ri, counts, rn = _radial_index(S, bins)
-    prof = np.stack([np.bincount(ri, weights=s.ravel(), minlength=bins) / counts for s in spec])
+    idx = (ri[None, :] + bins * np.arange(T)[:, None]).ravel()        # one bincount for all frames
+    prof = np.bincount(idx, weights=spec.ravel(), minlength=T * bins).reshape(T, bins) / counts
     out = (prof - prof.mean(1, keepdims=True)) / (prof.std(1, keepdims=True) + 1e-6)
     if not extras:
         return out.astype(np.float32)
-    flat = power.reshape(len(power), -1)
+    flat = (mag.astype(np.float64) ** 2).reshape(T, -1)
     low = flat[:, rn < 0.25].sum(1) + 1e-6
     mid = flat[:, (rn >= 0.25) & (rn < 0.6)].sum(1) + 1e-6
     high = flat[:, rn >= 0.6].sum(1) + 1e-6
