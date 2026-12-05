@@ -1,0 +1,29 @@
+{
+ "experiment": "EXP-X2 paired bootstrap (video-level, 2000 resamples, seed 0) of Celeb-DF AUC differences between frozen WildDeepfake CV checkpoints",
+ "differences": {
+  "C-A": {
+   "mean": 0.08570662247752131,
+   "ci95": [
+    0.042337969556810864,
+    0.13148224864061944
+   ],
+   "p_le_0": 0.0
+  },
+  "C-B": {
+   "mean": 0.01825393571893379,
+   "ci95": [
+    -0.006239587535897739,
+    0.04332676855107329
+   ],
+   "p_le_0": 0.071
+  },
+  "B-A": {
+   "mean": 0.06745268675858754,
+   "ci95": [
+    0.03172906545190318,
+    0.10258938118150206
+   ],
+   "p_le_0": 0.0
+  }
+ }
+}
