@@ -212,6 +212,49 @@ def suite_preprocess(a):
     return rows + [row]
 
 
+def suite_flow(a):
+    """Cost of an optical-flow motion stream vs the feature-difference stream (EXP-OF1, feasibility).
+
+    Flow needs CONSECUTIVE frames: T sampled positions -> T frame pairs at --size, i.e. T extra decoded
+    frames per video. Measured: OpenCV DIS (3 presets) and Farneback on grey crops, torchvision RAFT-small
+    (random weights: cost does not depend on weight values), and the feature-difference motion stream."""
+    import cv2
+    from torchvision.models.optical_flow import raft_small
+    from .nets import motion_features
+    rng = np.random.default_rng(0)
+    base = rng.integers(0, 255, (a.frames + 1, a.size, a.size), dtype=np.uint8)
+    if a.strip:
+        from .faces import load_strip
+        g = load_strip(a.strip, a.size)
+        base = np.stack([cv2.cvtColor(f, cv2.COLOR_RGB2GRAY) for f in g])
+        base = np.concatenate([base, base[-1:]])
+    rows = []
+    for name, preset in (("DIS ultrafast", cv2.DISOPTICAL_FLOW_PRESET_ULTRAFAST),
+                         ("DIS fast", cv2.DISOPTICAL_FLOW_PRESET_FAST), ("DIS medium", cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)):
+        dis = cv2.DISOpticalFlow_create(preset)
+        rows.append({"method": f"OpenCV {name}", "pairs": a.frames,
+                     **latency(lambda dis=dis: [dis.calc(base[i], base[i + 1], None) for i in range(a.frames)], a.warmup, a.repeats)})
+    rows.append({"method": "OpenCV Farneback", "pairs": a.frames,
+                 **latency(lambda: [cv2.calcOpticalFlowFarneback(base[i], base[i + 1], None, 0.5, 3, 15, 3, 5, 1.2, 0)
+                                    for i in range(a.frames)], a.warmup, a.repeats)})
+    raft = raft_small(weights=None, progress=False).eval()
+    x1 = torch.rand(a.frames, 3, a.size, a.size) * 2 - 1
+    x2 = torch.rand(a.frames, 3, a.size, a.size) * 2 - 1
+    for it in (12, 4):
+        r = {"method": f"torchvision RAFT-small ({it} iterations)", "pairs": a.frames,
+             "params_M": sum(p.numel() for p in raft.parameters()) / 1e6}
+        r["gmacs_per_video"] = gmacs(lambda u, v, it=it: raft(u, v, num_flow_updates=it), x1, x2)
+        r.update(latency(lambda it=it: raft(x1, x2, num_flow_updates=it), 1, max(3, a.repeats // 4)))
+        rows.append(r)
+    feats = torch.randn(1, a.frames, 1280)
+    rows.append({"method": "feature-difference motion stream (cached B0 features)", "pairs": a.frames,
+                 **latency(lambda: motion_features(feats, "signed", None), a.warmup, a.repeats)})
+    for r in rows:
+        print(f"{r['method']:55s} {r['mean_ms']:9.2f} ± {r['std_ms']:.2f} ms per {a.frames}-pair video"
+              + (f"  {r['gmacs_per_video']:.1f} GMAC" if r.get("gmacs_per_video") else ""))
+    return rows
+
+
 def suite_checkpoints(a):
     """Interleaved latency of trained checkpoints (network only: backbone + head, batch 1, T frames).
 
@@ -246,7 +289,7 @@ def suite_checkpoints(a):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--suite", default="all", choices=["backbones", "models", "onnx", "preprocess", "checkpoints", "all"])
+    ap.add_argument("--suite", default="all", choices=["backbones", "models", "onnx", "preprocess", "checkpoints", "flow", "all"])
     ap.add_argument("--backbones", nargs="*", default=DEFAULT_BACKBONES)
     ap.add_argument("--frames", type=int, default=16)
     ap.add_argument("--size", type=int, default=224)
@@ -255,6 +298,7 @@ def main(argv=None):
     ap.add_argument("--repeats", type=int, default=20)
     ap.add_argument("--repeats-pre", type=int, default=5)
     ap.add_argument("--video")
+    ap.add_argument("--strip", help="face strip jpg for --suite flow (default: random frames)")
     ap.add_argument("--checkpoint", help="benchmark ONNX parity on a trained checkpoint instead")
     ap.add_argument("--checkpoints", nargs="*", default=[], help="trained checkpoints for --suite checkpoints")
     ap.add_argument("--rounds", type=int, default=5, help="interleaved rounds for --suite checkpoints")
@@ -275,6 +319,8 @@ def main(argv=None):
         res["onnx"] = suite_onnx(a, model)
     if a.suite in ("preprocess", "all"):
         res["preprocess"] = suite_preprocess(a)
+    if a.suite == "flow":
+        res["flow"] = suite_flow(a)
     if a.suite == "checkpoints":
         res["checkpoints"] = suite_checkpoints(a)
     out = Path(a.out)
