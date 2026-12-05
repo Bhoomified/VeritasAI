@@ -265,4 +265,8 @@ class WebPhase2Tests(TestCase):
         self.client.logout()
         for url in ("/accounts/login/", "/accounts/register/"):
             self.assertEqual(self.client.get(url).status_code, 200, url)
-        self.assertTrue(re.search(r"Pending|No benchmark accuracy", self.client.get("/research/").content.decode()))
+        from analysis import model_registry
+        with tempfile.TemporaryDirectory() as empty, mock.patch.object(model_registry, "RESULTS_DIR", Path(empty)):
+            model_registry._research.cache_clear()                       # no measured accuracy -> "Pending"
+            self.assertTrue(re.search(r"Pending|No benchmark accuracy", self.client.get("/research/").content.decode()))
+        model_registry._research.cache_clear()

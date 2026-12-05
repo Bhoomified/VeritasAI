@@ -454,3 +454,44 @@ class WildDeepfakeAdapterTests(SimpleTestCase):
         self.assertEqual({r.split for r in recs if r.group.startswith("wdf-test")}, {"test"})
         self.assertIn("val", {r.split for r in recs})
         self.assertEqual(D.check_leakage(recs), [])
+
+
+class CrossValidationSelectionTests(SimpleTestCase):
+    """EXP-WDF-CV machinery on SYNTHETIC features (code paths only)."""
+
+    def test_grouped_folds_partition_without_leakage(self):
+        from ml.cv_select import grouped_folds
+        groups = np.array([f"v{i // 3}" for i in range(90)])          # 30 videos x 3 sequences
+        folds = grouped_folds(groups, 5, seed=1)
+        allidx = np.concatenate(folds)
+        self.assertEqual(sorted(allidx.tolist()), list(range(90)))
+        for i in range(5):
+            for j in range(i + 1, 5):
+                self.assertFalse(set(groups[folds[i]]) & set(groups[folds[j]]))
+        self.assertEqual({len(f) for f in folds}, {18})
+
+    def test_choose_breaks_ties_towards_cheapest(self):
+        from ml.cv_select import choose
+        rs = [{"params": {"--epochs": 20, "--hid": 128, "--wd": 0.01}, "mean_auc": 0.80},
+              {"params": {"--epochs": 10, "--hid": 64, "--wd": 0.1}, "mean_auc": 0.797},
+              {"params": {"--epochs": 5, "--hid": 64, "--wd": 0.1}, "mean_auc": 0.70}]
+        self.assertEqual(choose(rs, 0.005)["params"]["--epochs"], 10)
+
+    def test_cv_never_reads_val_or_test_and_final_uses_fixed_epochs(self):
+        from ml import cv_select
+        with tempfile.TemporaryDirectory() as d:
+            feats = make_feature_cache(Path(d) / "feats", n_train=60, n_val=30, n_test=30, T=4, D=None)
+            cfg = {"name": "t", "description": "test", "k": 3, "fold_seed": 0, "cv_seed": 0, "tie": 0.0,
+                   "final_seeds": 1, "approaches": {"A": {"feats": str(feats), "base": {"--head": "frame_prob"},
+                                                          "grid": {"--epochs": [1, 2]}}}}
+            cp = Path(d) / "cfg.json"
+            cp.write_text(json.dumps(cfg))
+            real_load = cv_select.load_split
+            seen = []
+            with mock.patch.object(cv_select, "load_split", side_effect=lambda p: seen.append(Path(p).name) or real_load(p)):
+                st = cv_select.main([str(cp), "--skip-final", "--results", str(Path(d) / "res")])
+            self.assertEqual(set(seen), {"train.npz"})
+            self.assertEqual(len(st["approaches"]["A"]["results"]), 2)
+            self.assertIn(st["approaches"]["A"]["chosen"]["params"]["--epochs"], (1, 2))
+            st = cv_select.main([str(cp), "--results", str(Path(d) / "res"), "--checkpoints", str(Path(d) / "ck")])   # resumes CV, runs the final model
+            self.assertTrue(Path(st["approaches"]["A"]["final_run"]).exists())

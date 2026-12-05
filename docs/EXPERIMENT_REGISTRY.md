@@ -97,7 +97,7 @@ single-precision, multi-threaded `scipy.fft` path and one vectorised `bincount` 
 the tri-stream network's latency. It is cheap, but not free. (2) Decoding plus face detection costs
 about as much as the neural network itself, so end-to-end latency must always be reported separately.
 
-## Detection experiments (all BLOCKED BY EXTERNAL ACCESS – see BLOCKERS B1–B3)
+## Detection experiments on FF++ / Celeb-DF (BLOCKED BY EXTERNAL ACCESS – see BLOCKERS B1–B2)
 | ID | Question | Config | Data | Status |
 |---|---|---|---|---|
 | EXP-A1 | Frame-level baseline (mean prob / mean logit / max), frozen B0 | `configs/experiments/stage4_baselines.json` | FF++ c23 | BLOCKED |
@@ -111,6 +111,48 @@ about as much as the neural network itself, so end-to-end latency must always be
 | EXP-X1 | Cross-dataset FF++ → Celeb-DF v2 (518 official test videos) for the final models | – | Celeb-DF | BLOCKED |
 | EXP-R1 | Robustness: JPEG q, blur, downscale, brightness on the FF++ test set | `ml/robustness.py` | FF++ | BLOCKED |
 | EXP-S1 | Synthetic Dataset D, evaluated separately, then as augmentation | `docs/SYNTHETIC_DATASET.md` | D | BLOCKED (B5) |
+
+## WildDeepfake experiments (Dataset E; official test split; CPU, frozen features)
+Protocol: val = grouped 15 % of the official train split (85 source videos); test = official test split (806
+sequences, 115 source videos), evaluated once per configuration. Raw rows: `results/results.csv`; per-run
+details in `results/runs/` (not committed; checkpoints not committed).
+
+| ID | Question | Config | Status |
+|---|---|---|---|
+| EXP-W1 | Approaches A (frame prob / logit), B (B0 + GRU), C (pre-registered tri-stream), 3 seeds, early stopping and seed selection on val | `configs/experiments/wdf_main.json` | DONE 2026-12-05 (results below) |
+| EXP-W2 | Phase-1 baseline reproduced: ResNeXt50 features + LSTM | `configs/experiments/wdf_baseline.json` | EXPERIMENT IN PROGRESS |
+| EXP-W3 | Approach C ablations (streams, fusion, modality dropout, aux loss, frames, temperature scaling); analysis only, original protocol | `configs/experiments/wdf_ablations.json` | QUEUED |
+| EXP-W4 | **EXP-WDF-CV**: grouped 5-fold CV selection (pre-registered below) | `configs/cv/wdf_cv.json`, `ml/cv_select.py` | QUEUED |
+
+### EXP-W1 results (measured 2026-12-05)
+| Approach | Head | Val AUC (selected seed) | Test AUC (mean ± sd, 3 seeds) | Test acc | Test EER | Test ECE |
+|---|---|---|---|---|---|---|
+| A | frame_prob | 0.807 | 0.806 ± 0.007 | 0.718 | 0.267 | 0.123 |
+| A | frame_logit | 0.811 | 0.799 ± 0.004 | 0.702 | 0.281 | 0.122 |
+| B | GRU | 0.836 | 0.769 ± 0.031 | 0.687 | 0.297 | 0.132 |
+| C | tri-stream gated | 0.842 | 0.776 ± 0.004 | 0.691 | 0.290 | 0.117 |
+
+Diagnosis (post hoc, from saved histories and predictions): B and C overfit (train loss 0.03–0.30 while val loss
+rises from ~0.53 to 0.8–1.7, best epoch 5–15); A (3.8 k parameters) does not. The val lead of C over A is not
+significant (grouped bootstrap 95 % CI of the AUC difference −0.024…+0.084); on test A is better (CI −0.083…+0.004).
+The gate weights 59–89 % on appearance. Under the production selection rule the deployed model is B (GRU).
+
+### EXP-WDF-CV protocol (pre-registered 2026-12-05, before any run of it)
+This revision was written **after** the EXP-W1 test results were seen. It is reported as a post-hoc protocol
+revision, and EXP-W1 remains the primary record.
+1. Selection data: the training split only (5,520 sequences, 507 source videos). 5 folds grouped by source video
+   (`fold_seed` 7). Validation and test are not read during selection (enforced by a unit test).
+2. Candidates (fixed epoch counts, final weights, no early stopping; dropout 0.5 for B and C):
+   A frame_prob: epochs {10, 20, 40} × wd {0.01, 0.1}. B GRU and C tri-stream gated (md 0.2, aux 0.3):
+   epochs {5, 10, 20} × hidden {64, 128} × wd {0.01, 0.1}.
+3. Score: mean ROC-AUC of the held-out folds. Within 0.005 of the best, take the cheapest (fewest epochs, then
+   smaller hidden size, then larger weight decay).
+4. Final model per approach: retrained on the full training split with the chosen settings, 3 seeds
+   (42, 43, 44). The deployed seed is the first (42), fixed in advance with no selection. Calibration, threshold and
+   abstention band are fitted on validation. Test is evaluated once.
+5. Deployment: unchanged rule (`PHASE2_MASTER_PLAN.md`), applied to mean CV AUC: among approaches within 0.01
+   of the best, the lowest CPU latency.
+6. Whatever the outcome, both EXP-W1 and EXP-W4 are reported. No further revision will be run on this test set.
 
 ## Engineering verification runs (synthetic fixtures – NOT accuracy)
 | ID | What was verified | Result |

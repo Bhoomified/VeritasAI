@@ -114,6 +114,9 @@ def run_seed(a, seed, data, log):
         hist.append(row)
         log(f"seed {seed} epoch {ep + 1:02d} train_loss {row['train_loss']:.4f} val_loss {vloss:.4f} val_auc {auc:.4f}"
             + (f" gates {row['val_gate_mean']}" if "val_gate_mean" in row else ""))
+        if getattr(a, "fixed_epochs", False):            # pre-registered epoch count: no validation-based stopping
+            best = auc
+            continue
         if auc == auc and auc > best + 1e-4:
             best, bad = auc, 0
             best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
@@ -188,7 +191,7 @@ def append_results(results_dir, row):
             w.writerow(r)
 
 
-def main(argv=None):
+def build_parser():
     ap = argparse.ArgumentParser()
     ap.add_argument("--feats", required=True)
     ap.add_argument("--head", default="gru", help="frame_prob|frame_logit|frame_max|mean|max|lstm|gru|tcn|attn|fusion")
@@ -219,7 +222,15 @@ def main(argv=None):
     ap.add_argument("--out", default="checkpoints")
     ap.add_argument("--results", default="results")
     ap.add_argument("--approach", default="", help="override approach label for results table")
-    a = ap.parse_args(argv)
+    ap.add_argument("--fixed-epochs", action="store_true",
+                    help="train exactly --epochs epochs and keep the final weights (no early stopping on validation)")
+    ap.add_argument("--seed-select", default="val", choices=["val", "first"],
+                    help="deployed seed: best validation AUC, or the first seed (pre-registered, no selection)")
+    return ap
+
+
+def main(argv=None):
+    a = build_parser().parse_args(argv)
 
     feats = Path(a.feats)
     meta = json.loads((feats / "meta.json").read_text()) if (feats / "meta.json").exists() else {}
@@ -260,7 +271,8 @@ def main(argv=None):
         seeds.append({"seed": seed, "val_auc": val_auc, "model": model, "calib": calib, "res": res,
                       "preds": preds, "history": hist})
     train_seconds = time.perf_counter() - t_start
-    best = max(seeds, key=lambda s: s["val_auc"])          # VALIDATION-based selection only
+    best = (seeds[0] if a.seed_select == "first"            # pre-registered seed, no selection
+            else max(seeds, key=lambda s: s["val_auc"]))   # VALIDATION-based selection only
     model, calib = best["model"], best["calib"]
 
     Path(a.out).mkdir(parents=True, exist_ok=True)
