@@ -1,0 +1,337 @@
+[
+ {
+  "doi": "10.1109/RASEFT61414.2024.00015",
+  "paperId": "65dca26c8a5d2fdec845f327a5c5e2e2485107b2",
+  "title": "A Systematic Review on Methods for Detection of Deep Fake Audio, Video and Image Contents Using Machine Learning",
+  "venue": "2024 Recent Advances in Sustainable Engineering and Future Technologies (RASEFT)",
+  "year": 2024,
+  "citationCount": 0,
+  "openAccessPdf": {
+   "url": "",
+   "status": "CLOSED",
+   "license": null,
+   "disclaimer": "Notice: Paper or abstract available at https://api.unpaywall.org/v2/10.1109/RASEFT61414.2024.00015?email=<INSERT_YOUR_EMAIL> or https://doi.org/10.1109/RASEFT61414.2024.00015, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+  },
+  "authors": [
+   {
+    "authorId": "2550098123",
+    "name": "K. Ravikanth"
+   },
+   {
+    "authorId": "2555819334",
+    "name": "Hyma J"
+   }
+  ],
+  "abstract": "Deep fake knowledge defines the new trend of creating and distributing multimedia content, rendering the verification of such multimedia content a difficult task, demanding high levels of detection technology. This systematic study therefore equips the readers with an overall understanding of the advances in machine learning algorithms that are incorporated in the detection of deep fake audio, video, and image content. The review does an excellent job of breaking down the detection approaches by the media type and the employed machine learning models. The techniques that are being discussed include the combination of different models for improving the reliability of the model- based approaches. The investigation begins with understanding the concept of deep fakes and the difficulties that arise due to limitations in its detection because of the constant developments in generative models. This paper provides a critical analysis of the techniques used in the identification of audio deep fakes with focus on the use of speakers' features and spectrograms. The article explores how several available neural network architectures perform in detecting spatial and temporal discrepancies, errors produced during the generation process, and deep fakes in video and image forms. This paper also describes the common performance indices and benchmark databases employed in assessing the detection algorithms, and how it stresses on the agenda of standardization for making the assessment comparisons easier. This paper also provides the drawbacks of present approach such as there exists a cat and mouse relation between the detection algorithms and generating techniques, the level of complexity in computation and a question mark to the generality of the study. They also pointed out that there are future directions for the research with reference to the combination of the multi-modal analysis and the inclusion of interpretability and explainability in the detection models."
+ },
+ {
+  "doi": "10.1109/CCIS63231.2024.10931956",
+  "paperId": "d90170a2f51bc5d1c8fd4baf0110fa57bee5a934",
+  "title": "Efficient net-based deep learning: A deep-fake image detection",
+  "venue": "International Conference on Cloud Computing and Intelligence Systems",
+  "year": 2024,
+  "citationCount": 1,
+  "openAccessPdf": {
+   "url": "",
+   "status": "CLOSED",
+   "license": null,
+   "disclaimer": "Notice: Paper or abstract available at https://api.unpaywall.org/v2/10.1109/CCIS63231.2024.10931956?email=<INSERT_YOUR_EMAIL> or https://doi.org/10.1109/CCIS63231.2024.10931956, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+  },
+  "authors": [
+   {
+    "authorId": "2166302313",
+    "name": "Rohan Singh"
+   },
+   {
+    "authorId": "2247714617",
+    "name": "Dilip Kumar Sharma"
+   },
+   {
+    "authorId": "2487674435",
+    "name": "Praphula Kumar Jain"
+   }
+  ],
+  "abstract": "With the substantial volume of social media data generated daily and the concurrent emergence of powerful multimedia modification techniques, detecting manipulations in photographs and videos has become an important task. This study examines the strength of a deep learning-based efficient net model for detecting manipulation in multimedia images. This study examines the publicly accessible benchmark dataset DFDC to prove its efficiency. We also highlighted the real-world challenges and emerging trends to combat deep-fakes. The research experiment resulted in and confirmed the efficiency of Efficient-Net as it performed well in both the training and testing stages, exhibiting more accuracy and reduced loss. The test accuracy varies between 50 and 95, with epochs spanning from 0 to 10."
+ },
+ {
+  "doi": "10.1109/ACCESS.2024.3406258",
+  "paperId": "4fdb2a119b284a67add9512fb912de599a9b44e9",
+  "title": "A Review of Deep Learning Techniques for Multimodal Fake News and Harmful Languages Detection",
+  "venue": "IEEE Access",
+  "year": 2024,
+  "citationCount": 31,
+  "openAccessPdf": {
+   "url": "https://ieeexplore.ieee.org/ielx7/6287639/6514899/10539981.pdf",
+   "status": "GOLD",
+   "license": "CCBY",
+   "disclaimer": "Notice: Paper or abstract available at https://api.unpaywall.org/v2/10.1109/ACCESS.2024.3406258?email=<INSERT_YOUR_EMAIL> or https://doi.org/10.1109/ACCESS.2024.3406258, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+  },
+  "authors": [
+   {
+    "authorId": "31538290",
+    "name": "Eniafe Festus Ayetiran"
+   },
+   {
+    "authorId": "2626931",
+    "name": "\u00d6zlem \u00d6zg\u00f6bek"
+   }
+  ],
+  "abstract": "The detection of fake news and harmful languages has become increasingly important in today\u2019s digital age. As the prevalence of fake news and harmful languages continue to increase, so also is the correspondent negative impact on individuals and the society. Researchers are exploring new techniques to identify and combat these issues. Deep neural network (DNN) has found a wide range of applications in diverse problem domains including but not limited to fake news and harmful languages detection. Fake news and harmful languages are currently increasing online and the mode of dissemination of these contents is fast changing from the traditional unimodal to multiple data forms including texts, audios, images and videos. Multimedia contents containing fake news and harmful languages pose more complex challenges than unimodal contents. The choice and efficacy of the fusion methods of the multimedia contents is one of the most challenging. Our area of focus is multimodal techniques based on deep learning that combines diverse data forms to improve detection accuracy. In this review, we delve into the current state of research, the evolution of deep learning techniques that have been proposed for multimodal fake news and harmful languages detection and the state-of-the-art (SOTA) multimedia data fusion methods. In all cases, we discuss the prospects, relationships, breakthroughs and challenges."
+ },
+ {
+  "doi": "10.1109/TCSVT.2023.3325451",
+  "paperId": "8a092576da131757ae5150b74c9042e6f904948d",
+  "title": "Multi-Branch GAN-Based Abnormal Events Detection via Context Learning in Surveillance Videos",
+  "venue": "IEEE transactions on circuits and systems for video technology (Print)",
+  "year": 2024,
+  "citationCount": 40,
+  "openAccessPdf": {
+   "url": "",
+   "status": "CLOSED",
+   "license": null,
+   "disclaimer": "Notice: Paper or abstract available at https://api.unpaywall.org/v2/10.1109/TCSVT.2023.3325451?email=<INSERT_YOUR_EMAIL> or https://doi.org/10.1109/TCSVT.2023.3325451, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+  },
+  "authors": [
+   {
+    "authorId": "2158474389",
+    "name": "Dao-Heng Li"
+   },
+   {
+    "authorId": "3082612",
+    "name": "Xiu-Shan Nie"
+   },
+   {
+    "authorId": "2260460722",
+    "name": "Rui Gong"
+   },
+   {
+    "authorId": "2260835536",
+    "name": "Ximing Lin"
+   },
+   {
+    "authorId": "2118681969",
+    "name": "Hui Yu"
+   }
+  ],
+  "abstract": "Video anomaly detection is an important task in the field of intelligent security. However, existing methods mainly detect and analyze videos from a single time direction, ignoring the semantic information of the video context, which adversely affects the detection accuracy. To address this issue, we design a multi-branch generative adversarial network with context learning (MGAN-CL) to detect abnormal events. In particular, we combine video context information to generate predicted frames, and determine whether an anomaly occurs by comparing the predicted frame with the actual frame. Different from the existing GAN-based methods, in the anomaly event detection stage, we use the discriminator to judge the video frames generated by the generator, which improves the accuracy of anomaly detection. In order to improve the ability of the discriminator, a pseudo-anomaly module is added to the discriminator for data augmentation to improve the robustness of the model. An extensive set of experiments performed on public datasets demonstrate the method\u2019s superior performance."
+ },
+ {
+  "doi": "10.1109/ACCESS.2024.3470128",
+  "paperId": "8cfb860dbbd82f2934a362fd86892916c3c06d2b",
+  "title": "Boosting Deep Feature Fusion-Based Detection Model for Fake Faces Generated by Generative Adversarial Networks for Consumer Space Environment",
+  "venue": "IEEE Access",
+  "year": 2024,
+  "citationCount": 22,
+  "openAccessPdf": {
+   "url": "https://doi.org/10.1109/access.2024.3470128",
+   "status": "GOLD",
+   "license": "CCBYNCND",
+   "disclaimer": "Notice: Paper or abstract available at https://api.unpaywall.org/v2/10.1109/ACCESS.2024.3470128?email=<INSERT_YOUR_EMAIL> or https://doi.org/10.1109/ACCESS.2024.3470128, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+  },
+  "authors": [
+   {
+    "authorId": "3130199",
+    "name": "F. Alrowais"
+   },
+   {
+    "authorId": "39685899",
+    "name": "A. Hassan"
+   },
+   {
+    "authorId": "2696405",
+    "name": "W. Almukadi"
+   },
+   {
+    "authorId": "2015247139",
+    "name": "M. H. Alanazi"
+   },
+   {
+    "authorId": "143931759",
+    "name": "R. Marzouk"
+   },
+   {
+    "authorId": "2260460250",
+    "name": "Ahmed Mahmud"
+   }
+  ],
+  "abstract": "In the consumer space, deep fakes refer to highly realistic, AI-generated images, audio, or videos that mimic real people generated by cutting-edge technologies such as Generative Adversarial Networks (GANs). In the digital age, recognizing and detecting deepfakes is a critical problem. The most common solutions for deepfake creation are those based on GANs, which can efficiently manipulate multimedia data or create from scratch. GANs comprise two neural networks, a Generator (G) and a Discriminator (D), that concurrently work during competition. The generator generates artificial data, whereas the discriminator calculates the authenticity of generated and real data. This adversarial procedure causes the generator to generate more realistic content. Identifying deep fakes produced by GANs using deep learning (DL) includes leveraging complex neural networks to detect subtle anomalies and artefacts that GANs accidentally introduce. Convolutional Neural Network (CNN) are very effective for these tasks, as they learn to discern inconsistencies and complex features in image textures, lighting, and facial features frequently missed by human eyes. This CNN model is trained on a massive database of fake and authentic images, allowing them to detect minor defects. This study presents a Deep Feature Fusion-based Fake Face Detection Generated by Generative Adversarial Networks (DF4D-GGAN) technique for Consumer Space Environment. The goal of the DF4D-GGAN technique is to detect the presence of real or deepfake images generated by DL. In the DF4D-GGAN technique, the Gaussian filtering (GF) approach is used for preprocessing the input images. Besides, the feature fusion process uses EfficientNet-b4 and ShuffleNet. Moreover, the hyperparameter selection of the DL models is performed by an improved slime mould algorithm (ISMA). Finally, an extreme learning machine (ELM) classifier has been employed to proficiently recognize real and fake images. To validate the results of the DF4D-GGAN technique, a series of simulations were made on benchmark datasets. The results stated that the DF4D-GGAN technique gains improved results over other models."
+ },
+ {
+  "doi": "10.1109/CE2CT64011.2025.10939586",
+  "paperId": "67c08721c0c8abc2d1ac95087846c4b743ece913",
+  "title": "Development of Fake Network for Detection of Deep Fake Images and Videos with Advanced Computational Intelligence",
+  "venue": "2025 First International Conference on Advances in Computer Science, Electrical, Electronics, and Communication Technologies (CE2CT)",
+  "year": 2025,
+  "citationCount": 2,
+  "openAccessPdf": {
+   "url": "",
+   "status": "CLOSED",
+   "license": null,
+   "disclaimer": "Notice: Paper or abstract available at https://api.unpaywall.org/v2/10.1109/CE2CT64011.2025.10939586?email=<INSERT_YOUR_EMAIL> or https://doi.org/10.1109/CE2CT64011.2025.10939586, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+  },
+  "authors": [
+   {
+    "authorId": "2237573947",
+    "name": "Alap Mahar"
+   },
+   {
+    "authorId": "2273863192",
+    "name": "Pushpneel Verma"
+   },
+   {
+    "authorId": "2353312622",
+    "name": "Ajit Singh"
+   }
+  ],
+  "abstract": "Increased digitization leads to huge number of threats increasing along with it at faster pace. Deep fake videos and images generation may not require any computational device memory hardware or particular knowledge. But the process of detecting the deep fake video and images is challenging. Many methods have been evolved in recent times for solving these challenges but the computational costis very high for the highly efficient model. Thus, the proposed deep fake network model architecture involves highly efficient technique for accurate detection of deep fake video and imageswhich is comprised of linear stack of Max pooling and convolution layers. Activation function and Lime Gradient Boosting Machine (Light GBM) are used for the detection of deep fake videos. The develop model has high level of accuracy when compared with other models such as Efficient net and Xception and the study has been validated for the performance based on deep fake detection challenge data set. The study achieved 94.56% accuracy and 92.34% precision using this data set. Additionally, the study analyses the facial manipulations in the real-world images and videos accurately using advanced computational intelligence."
+ },
+ {
+  "doi": "10.1109/ICICKE65317.2025.11136286",
+  "paperId": "4f3e941e82a4356bff3c474925c58edc5da445c2",
+  "title": "Comprehensive Analysis of Deep Fake Detection Techniques for Images and Videos using Deep Learning",
+  "venue": "2025 International Conference on Intelligent Computing and Knowledge Extraction (ICICKE)",
+  "year": 2025,
+  "citationCount": 3,
+  "openAccessPdf": {
+   "url": "",
+   "status": "CLOSED",
+   "license": null,
+   "disclaimer": "Notice: Paper or abstract available at https://api.unpaywall.org/v2/10.1109/ICICKE65317.2025.11136286?email=<INSERT_YOUR_EMAIL> or https://doi.org/10.1109/ICICKE65317.2025.11136286, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+  },
+  "authors": [
+   {
+    "authorId": "66857826",
+    "name": "Vijayalaxmi C. Handaragall"
+   },
+   {
+    "authorId": "2534745611",
+    "name": "Jyoti Subhash Metan"
+   }
+  ],
+  "abstract": "Deep fake detection is the process of identifying and recognizing manipulated media such as videos or images, which replicate original people through Artificial Intelligence (AI) techniques. AI methods like Machine Learning (ML) and Deep Learning (DL) approaches aim to differentiate among reliable and altered contented to avoid misinformation. Distinguishing between original and forged images is difficult due to the similarity in their features, often leading to misidentification and causing inaccurate detection. This survey aims to analyze deep fake video and image detection methods and highlights the many challenges encountered during the detection of deep fake content. Detection approaches for videos include Dense Swim Transformer Net (DST-Net) and Directional Magnitude Local Hexadecimal Pattern (DMHLP), while image-based detection approaches include Vector Auto Regressive Moving Average (VARMA), and Gated Recurrent Unit (GRU), referred to as VARMA-LSTM-GRU. Performance metrics such as precision, F1-score, and accuracy are utilized to evaluate deep fake detection models."
+ },
+ {
+  "doi": "10.1109/ACCESS.2025.3567523",
+  "paperId": "3dc27c5bb779f81abd5d8f93acf4a6e074b6c5cf",
+  "title": "Deepfake Detection Using Spatio-Temporal-Structural Anomaly Learning and Fuzzy System-Based Decision Fusion",
+  "venue": "IEEE Access",
+  "year": 2025,
+  "citationCount": 16,
+  "openAccessPdf": {
+   "url": "https://doi.org/10.1109/access.2025.3567523",
+   "status": "GOLD",
+   "license": "CCBY",
+   "disclaimer": "Notice: Paper or abstract available at https://api.unpaywall.org/v2/10.1109/ACCESS.2025.3567523?email=<INSERT_YOUR_EMAIL> or https://doi.org/10.1109/ACCESS.2025.3567523, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+  },
+  "authors": [
+   {
+    "authorId": "2214420551",
+    "name": "Brindha Subburaj"
+   },
+   {
+    "authorId": "2359570149",
+    "name": "R. Ragavendra"
+   }
+  ],
+  "abstract": "Deepfake techniques have been evolving rapidly in recent days and pose a severe security threat. Detecting such generated fake videos is a challenging task. Existing deep learning based deep fake detection model struggle in identifying fake videos when experimented on challenging dataset. In this paper, we propose a Fuzzy logic based Deepfake Detector system (Fuzzy-DFD) using a deep learning model ResNet-50 as encoder. The system workflow includes preprocessing, frame extraction, deep fake detection and decision fusion. In preprocessing, frames are extracted from video, facial region is cropped, and frame resizing is performed. Next, optical flow maps are generated using SEA-RAFT model and edge defined frames generated using Frei-Chen mask technique. These three frame variants present a rich representation of video for the deep learning model. 3 ResNet-50 models are employed as encoders to generate feature maps trained using above frame types, ensuring anomaly identification in spatial, temporal and structural domains. A novel three input and one output Fuzzy Inference System is designed for decision fusion combining the detection results of all three classifier models to make decision on video being a fake. The performance of the proposed Fuzzy-DFD system is evaluated by training the model on well-known deep fake classification datasets namely FakeForensics++ and Celeb-DF(v2). Further results are compiled and evaluated using performance indicators like accuracy, Precision, F1-Score, Recall and AUC. Fuzzy-DFD system attained accuracy of 99% and 93% for FaceForensics++ and Celeb-DF(v2) datasets respectively. Comparison study with other SOTA deep fake detection models is conducted, and Fuzzy-DFD significantly outperformed the other models taken for comparison. The anomaly learning through RGB, optical flow and structural characteristics with fuzzy system-based decision fusion technique contributes to a robust deep fake detection system."
+ },
+ {
+  "doi": "10.1109/ACCESS.2025.3553909",
+  "paperId": "79d7f1365fd59757e92773013bd80a9dcd5d007a",
+  "title": "Fake News Detection Landscape: Datasets, Data Modalities, AI Approaches, Their Challenges, and Future Perspectives",
+  "venue": "IEEE Access",
+  "year": 2025,
+  "citationCount": 33,
+  "openAccessPdf": {
+   "url": "https://doi.org/10.1109/access.2025.3553909",
+   "status": "GOLD",
+   "license": "CCBY",
+   "disclaimer": "Notice: Paper or abstract available at https://api.unpaywall.org/v2/10.1109/ACCESS.2025.3553909?email=<INSERT_YOUR_EMAIL> or https://doi.org/10.1109/ACCESS.2025.3553909, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+  },
+  "authors": [
+   {
+    "authorId": "2298537320",
+    "name": "Fiza Gulzar Hussain"
+   },
+   {
+    "authorId": "2317344084",
+    "name": "Muhammad Wasim"
+   },
+   {
+    "authorId": "2352369143",
+    "name": "Seemab Hameed"
+   },
+   {
+    "authorId": "41196140",
+    "name": "A. Rehman"
+   },
+   {
+    "authorId": "35637737",
+    "name": "M. Asim"
+   },
+   {
+    "authorId": "2269305492",
+    "name": "A. Dengel"
+   }
+  ],
+  "abstract": "Social media platforms have transformed the world into a global village by providing a unique platform for unrestricted communication and opinion sharing. However, this freedom is used to spread misinformation and disrupt societal harmony. To combat misinformation and fake news on social media platforms, multifarious AI applications have been developed to detect such content in various languages and data modalities, including text, images, and videos. To establish a distinctive platform that fosters the rapid development of AI-driven fake news detectors, researchers have published several review articles in recent years. However, many of these articles are outdated, and lack comprehensiveness, particularly regarding recent trends, public datasets, representation learning methods, and classifiers details. The limited scope of articles hindered their ability to provide in-depth information on predictors\u2019 language specificity, data modality focus, and state-of-the-art performance across diverse languages. This paper offers a unique platform with detailed information on these aspects to address this gap. It offers a detailed roadmap for understanding the scope, strengths, and limitations of existing review articles on the subject. To support the development of new benchmark datasets and more accurate predictors, it conducts an in-depth analysis of the definitions and perspectives of fake news within the context of existing literature. This analysis provides a more comprehensive definition and basic concepts of fake news. In addition, 310 fake news detection articles published in the last 8 years have been thoroughly investigated. Within the landscape of these articles, the study presents details of languages, datasets, data modalities, predictor architecture designs, and their performance metrics."
+ },
+ {
+  "doi": "10.1109/TASE.2026.3700288",
+  "paperId": "ba9a4d8fb0d91e95fad8e6e35b8b28fe3b3bcff3",
+  "title": "AMONet: Alternating Modality Optimization Network for Multimodal Rumor Detection",
+  "venue": "IEEE Transactions on Automation Science and Engineering",
+  "year": 2026,
+  "citationCount": 0,
+  "openAccessPdf": {
+   "url": "",
+   "status": null,
+   "license": null,
+   "disclaimer": "Notice: Paper or abstract available at https://api.unpaywall.org/v2/10.1109/TASE.2026.3700288?email=<INSERT_YOUR_EMAIL> or https://doi.org/10.1109/TASE.2026.3700288, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+  },
+  "authors": [
+   {
+    "authorId": "2292280407",
+    "name": "Ma-Li Xing"
+   },
+   {
+    "authorId": "2349661129",
+    "name": "Lian-Zheng He"
+   },
+   {
+    "authorId": "2090407195",
+    "name": "Mu-Qing Deng"
+   },
+   {
+    "authorId": "2292382953",
+    "name": "Renquan Lu"
+   }
+  ],
+  "abstract": "The rapid development of social media provides diversified channels for the dissemination of rumors. How to accurately identify rumor information under different modalities becomes a significant challenge in the current field of information security. Limited by the heterogeneity of multimodal data itself, existing multimodal rumor detection methods often face the issue of Modality Laziness, that is, the model converges prematurely during the training process, resulting in some modality encoders failing to fully learn effective representations, ultimately weakening the model\u2019s detection performance. To alleviate the problem of Modality Laziness, we propose an innovative alternating modality optimization network (AMONet), whose core innovations are embodied in three aspects: 1) An alternating modality optimization (AMO) parameter updating mechanism is proposed, to balance optimization opportunities for each modality encoder by cyclically training the branch networks of each modality; 2) To tackle the knowledge forgetting problem caused by alternating optimization, a fisher information-based regularization (FIR) method is introduced, which can impose elastic constraints on specific parameters to preserve crucial knowledge; 3) An innovative quantitative evaluation metric, modality inconsistency variance (MIV), is proposed to characterize modality laziness. Extensive experiments demonstrate that AMONet outperforms previous benchmarks. Note to Practitioners\u2014This study advances the capabilities of multimodal rumor detection systems by proposing a novel alternating modality optimization network (AMONet) to address the pervasive issue of modality laziness in social media content analysis. While current rumor detection methods leverage multiple data modalities such as text, images, and social context, they often suffer from imbalanced learning, where the model overly relies on one dominant modality while neglecting others, leading to reduced detection accuracy and robustness. Our approach ensures balanced and coordinated learning across modalities through cyclic optimization and regularization mechanisms, enabling more reliable identification of rumors even when one modality is ambiguous or missing. This innovation presents significant practical value for social media platforms, news verification services, and content moderation systems, allowing for automated, scalable, and more accurate rumor detection. However, a notable limitation of our current model is its focus on only three modalities\u2014text, image, and social metadata. Future enhancements will aim to incorporate additional modalities such as audio, video, and spatiotemporal data, as well as adapt to cross-cultural and platform-specific rumor patterns, to deliver a more comprehensive and generalized detection solution."
+ },
+ {
+  "doi": "10.1109/ACROSET70960.2026.11742565",
+  "paperId": "f6594c0ca46b0e02a9d7900cc5cae5909808c098",
+  "title": "Multi-Modal Deep Learning Framework for Fake News Image Manipulation and Deepfake Video Detection",
+  "venue": "2026 IEEE International Conference on Advances in Computing Research On Science Engineering and Technology (ACROSET)",
+  "year": 2026,
+  "citationCount": 0,
+  "openAccessPdf": {
+   "url": "",
+   "status": "CLOSED",
+   "license": null,
+   "disclaimer": "Notice: Paper or abstract available at https://api.unpaywall.org/v2/10.1109/ACROSET70960.2026.11742565?email=<INSERT_YOUR_EMAIL> or https://doi.org/10.1109/ACROSET70960.2026.11742565, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+  },
+  "authors": [
+   {
+    "authorId": "2524932306",
+    "name": "Ariyabalan S. A."
+   },
+   {
+    "authorId": "2362926528",
+    "name": "S. Sudha"
+   }
+  ],
+  "abstract": "The rapid growth of digital media platforms has significantly accelerated the spread of fake news, manipulated images, and deepfake videos, raising serious concerns regarding information authenticity, public trust, and social stability. Conventional misinformation detection approaches typically focus on a single data modality, such as text or images, which is inadequate for real-world environments where fake content is often multi-modal. This paper proposes a Multi-Modal Deep Learning Framework for the detection of fake news, image manipulation, and deepfake videos through the joint analysis of textual, visual, and video-based data. The framework employs RoBERTa for textual fake news detection, ResNet50 and Vision Transformer (ViT) for image tampering detection, and spatio-temporal deep learning models for deepfake video analysis using the FaceForensics++ dataset. An attention-based feature fusion mechanism is introduced to integrate modality-specific representations and enhance overall classification performance. Experimental evaluations conducted on benchmark datasets, including LIAR, CASIA v2.0, and FaceForensics++, demonstrate that the proposed multi-modal framework achieves higher accuracy, precision, recall, and F1-score compared to unimodal detection models. The proposed system provides a robust, scalable, and effective solution for modern misinformation detection and content authentication."
+ }
+]
