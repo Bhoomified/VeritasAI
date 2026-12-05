@@ -1,0 +1,144 @@
+{
+ "name": "wdf_cv",
+ "protocol": "EXP-WDF-CV (pre-registered 2026-12-05, after the first WildDeepfake test evaluation; disclosed as a post-hoc protocol revision). Selection by 5-fold CV on the training split grouped by source video; candidates train a fixed number of epochs; final model retrained on the full training split, calibrated on validation, test evaluated once. Deployment rule unchanged: among approaches within 0.01 of the best mean CV AUC, the lowest CPU latency.",
+ "k": 5,
+ "fold_seed": 7,
+ "tie": 0.005,
+ "approaches": {
+  "A": {
+   "feats": "feats/wilddeepfake_efficientnet_b0",
+   "base": {
+    "--head": "frame_prob"
+   },
+   "results": [
+    {
+     "params": {
+      "--epochs": 10,
+      "--wd": 0.01
+     },
+     "fold_auc": [
+      0.7835269098105369,
+      0.8101992258013417,
+      0.7862553331145389,
+      0.7941564611486487,
+      0.7527578872271838
+     ],
+     "mean_auc": 0.78537916342045,
+     "std_auc": 0.01876924414698913,
+     "seconds": 71.0
+    },
+    {
+     "params": {
+      "--epochs": 10,
+      "--wd": 0.1
+     },
+     "fold_auc": [
+      0.7826079821990595,
+      0.810077122858661,
+      0.785024614374795,
+      0.7934405352618243,
+      0.7526588014585426
+     ],
+     "mean_auc": 0.7847618112305765,
+     "std_auc": 0.01871628454074424,
+     "seconds": 70.3
+    },
+    {
+     "params": {
+      "--epochs": 20,
+      "--wd": 0.01
+     },
+     "fold_auc": [
+      0.7847937171606449,
+      0.8163637743669623,
+      0.7944765342960288,
+      0.8027640677787162,
+      0.7572431696876818
+     ],
+     "mean_auc": 0.7911282526580068,
+     "std_auc": 0.01985829764731688,
+     "seconds": 140.2
+    },
+    {
+     "params": {
+      "--epochs": 20,
+      "--wd": 0.1
+     },
+     "fold_auc": [
+      0.78436050842952,
+      0.8161954703108345,
+      0.79312438464063,
+      0.8019788587415541,
+      0.757272895418274
+     ],
+     "mean_auc": 0.7905864235081626,
+     "std_auc": 0.019700788196215086,
+     "seconds": 143.1
+    },
+    {
+     "params": {
+      "--epochs": 40,
+      "--wd": 0.01
+     },
+     "fold_auc": [
+      0.7837697692507131,
+      0.815617956392749,
+      0.7998424680013128,
+      0.8044037690033784,
+      0.756552872166147
+     ],
+     "mean_auc": 0.7920373669628601,
+     "std_auc": 0.020481182790146858,
+     "seconds": 279.0
+    },
+    {
+     "params": {
+      "--epochs": 40,
+      "--wd": 0.1
+     },
+     "fold_auc": [
+      0.7843440990078863,
+      0.8163274734921112,
+      0.7984148342632097,
+      0.8033843169341215,
+      0.7573290440205042
+     ],
+     "mean_auc": 0.7919599535435665,
+     "std_auc": 0.020115957482208843,
+     "seconds": 262.3
+    }
+   ],
+   "fold_sizes": [
+    1104,
+    1104,
+    1104,
+    1104,
+    1104
+   ],
+   "fold_groups": [
+    101,
+    101,
+    101,
+    102,
+    102
+   ],
+   "chosen": {
+    "params": {
+     "--epochs": 20,
+     "--wd": 0.1
+    },
+    "fold_auc": [
+     0.78436050842952,
+     0.8161954703108345,
+     0.79312438464063,
+     0.8019788587415541,
+     0.757272895418274
+    ],
+    "mean_auc": 0.7905864235081626,
+    "std_auc": 0.019700788196215086,
+    "seconds": 143.1
+   },
+   "chosen_utc": "2026-12-05T13:09:46.406223+00:00"
+  }
+ }
+}
