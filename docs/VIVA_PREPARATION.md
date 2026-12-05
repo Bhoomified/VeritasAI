@@ -128,10 +128,39 @@ No further revision will be run on that test set.
 The band is fitted so that at most about 10 % of decided videos are wrong on validation. At about 0.8
 AUC, that means abstaining on most videos. We prefer an honest "Inconclusive" to a confident wrong answer.
 
-**Q: Why WildDeepfake and not FF++?**
-FF++ and Celeb-DF need approved access forms, which are pending. DFDC needs Kaggle competition
-membership, which the finished competition no longer grants. WildDeepfake is released openly by its
-authors (Apache-2.0) and is harder, because it is real internet content.
+**Q: Why WildDeepfake as well as FF++?**
+FF++ and Celeb-DF access arrived late, so WildDeepfake (open, Apache-2.0, real internet content) was used
+first. Both are now reported. DFDC needs Kaggle competition membership, which the finished competition no
+longer grants.
+
+### FF++ and Celeb-DF results
+**Q: Your FF++ AUCs (0.63–0.70) are far below published 0.95+. Why?**
+Every model here uses frozen ImageNet features on CPU; published FF++ detectors are fine-tuned end to end
+on GPU. Our numbers compare heads and backbones under one fixed protocol, not with the literature.
+Fine-tuning (Approach D) is ready as a Kaggle notebook.
+
+**Q: Does the tri-stream model generalise better?**
+It depends on the training data. Trained on WildDeepfake, it transferred best to Celeb-DF (0.741 vs 0.654
+for frame averaging; paired bootstrap +0.086 [0.042, 0.131]; one seed). Trained on FF++ with frozen
+features, all B0 and ResNeXt50 models were near chance on Celeb-DF (0.51–0.60). So the hypothesis is
+supported for one train/test pair, not in general.
+
+**Q: Why not deploy the tri-stream model, since it transferred best?**
+Deployment was fixed on WildDeepfake validation evidence before Celeb-DF was seen. Switching now would
+make Celeb-DF a selection set and its numbers would no longer be an honest out-of-domain test.
+
+**Q: Which manipulation is hardest?**
+NeuralTextures (0.55–0.64 AUC); Deepfakes is easiest (0.71–0.83). Motion features help most on FaceSwap.
+
+**Q: Why did the cheapest backbones do best on FF++?**
+ShuffleNetV2 + mean reached 0.700 test AUC at 2.30 GMACs, and MobileNetV3-S + attention transferred best
+(0.717). A plausible explanation is that shallower ImageNet features keep more low-level artefacts; we have
+not tested that.
+
+**Q: Did INT8 or optical flow help?**
+No. Static INT8 lost accuracy (test 0.659 vs 0.808) and was only faster with all ops quantised, which was
+the most damaging variant. Dense optical flow costs 4–1 000 ms per video against 0.01 ms for feature
+differences, which is why the motion stream uses feature differences.
 
 ## 3. Numbers to know by heart (all measured)
 | Quantity | Value | Source |
@@ -146,10 +175,13 @@ authors (Apache-2.0) and is harder, because it is real internet content.
 | WildDeepfake test AUC: deployed A / tri-stream C / GRU B / Phase-1 | 0.806 / 0.789 / 0.792 / 0.717 | EXP-W2, W4 |
 | Frequency stream alone | 0.572 (near chance) | EXP-W3 |
 | Deployed model decides | 7.6 % of test videos (rest Inconclusive) | EXP-W4 |
-| Cross-dataset (FF++ → Celeb-DF) | **not measured** (B1/B2) | – |
+| FF++ c23 test AUC: Phase-1 / frame mean / tri-stream / ShuffleNetV2 mean | 0.627 / 0.658 / 0.669 / 0.700 | EXP-B0, A1, C1, B1 |
+| FF++ → Celeb-DF (B0 / ResNeXt50 models) | 0.51–0.60 | EXP-X1 |
+| WildDeepfake → Celeb-DF: frame mean / GRU / tri-stream | 0.654 / 0.723 / 0.741 | EXP-X2 |
 
 ## 4. Things not to say
-* Do not quote WildDeepfake numbers as FF++ or Celeb-DF results, and do not compare them with published FF++ accuracies.
+* Do not quote WildDeepfake numbers as FF++ or Celeb-DF results, and do not compare our frozen-feature FF++ numbers with published fine-tuned FF++ accuracies.
+* Do not say the tri-stream model generalises better in general: it did when trained on WildDeepfake, not when trained on FF++.
 * Do not say the tri-stream model is our best model. On WildDeepfake it is not; frame averaging is.
 * Do not say "the gate explains why the video is fake".
 * Do not say "the timeline shows the manipulated frames".

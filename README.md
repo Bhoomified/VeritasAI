@@ -5,8 +5,8 @@ project and a secure Django web application.
 
 > **Status (Phase 2).** The pipeline, training engines, calibration, web application and CPU
 > benchmarks are implemented and tested. Detectors are trained and evaluated on **WildDeepfake**
-> (in-the-wild internet deepfakes). FaceForensics++ and Celeb-DF v2 access is still pending, so the
-> cross-dataset claim is untested. See [docs/FINAL_IMPLEMENTATION_REPORT.md](docs/FINAL_IMPLEMENTATION_REPORT.md)
+> (in-the-wild internet deepfakes) and **FaceForensics++ c23**, and tested out of domain on the 518
+> official **Celeb-DF v2** test videos. Fine-tuning (Approach D) still needs a GPU. See [docs/FINAL_IMPLEMENTATION_REPORT.md](docs/FINAL_IMPLEMENTATION_REPORT.md)
 > and [docs/BLOCKERS.md](docs/BLOCKERS.md).
 
 ## Research idea
@@ -43,7 +43,21 @@ Raw files: `results/benchmarks/`. Tables: `paper/generated/`.
 On this dataset the efficient encoder clearly beats the Phase-1 design. The extra tri-stream evidence
 does **not** beat simple frame averaging, and the frequency stream alone is near chance (0.57). At a 10 %
 target error on decided videos, the deployed model reports most test videos as *Inconclusive*. Details:
-`docs/EXPERIMENT_REGISTRY.md` (EXP-W1–W4). Checkpoints are not committed; the commands in
+`docs/EXPERIMENT_REGISTRY.md` (EXP-W1–W4).
+
+### Measured detection results (FF++ c23 official split, frozen features, 3 seeds; Celeb-DF v2 = out of domain)
+| Model | FF++ test AUC | Celeb-DF AUC |
+|---|---|---|
+| Phase-1 ResNeXt50 + LSTM | 0.627 ± 0.008 | 0.602 ± 0.004 |
+| EfficientNet-B0 frame-probability mean | 0.658 ± 0.007 | 0.567 ± 0.013 |
+| EfficientNet-B0 tri-stream, gated (pre-registered) | 0.669 ± 0.017 | 0.566 ± 0.024 |
+| ShuffleNetV2 + mean (best FF++ test) | 0.700 ± 0.002 | 0.642 ± 0.003 |
+| MobileNetV3-S + attention | 0.642 ± 0.006 | 0.717 ± 0.008 |
+
+With frozen ImageNet features FF++ is hard for every head, and FF++-trained models transfer weakly to
+Celeb-DF. Trained on WildDeepfake instead, the tri-stream model transferred best to Celeb-DF (AUC 0.741 vs
+0.654 for frame averaging; paired bootstrap difference +0.086 [0.042, 0.131]; one seed per model).
+Details: EXP-A1–C4, EXP-B1, EXP-X2. Checkpoints are not committed; the commands in
 `docs/FINAL_IMPLEMENTATION_REPORT.md` §6 reproduce them.
 
 ## Architecture

@@ -46,3 +46,12 @@ Commit hashes are those on the remote branch. Later documentation commits are li
 The Phase-1 ResNeXt50-LSTM code (`ml/model.py`, `ml/preprocess.py`, `ml/train.py`, `ml/dataset_loader.py`,
 `scripts/diagnose_pipeline.py`) is unchanged and serves as the baseline (benchmarked in BENCH-002).
 `ml/evaluate.py` was adapted so it can still evaluate Phase-1 (v1) checkpoints with the unified metric protocol.
+
+## 2026-12-05 – FF++ / Celeb-DF and research studies
+* `ml/quantize.py` (static INT8 PTQ study), `ml/fuzzy_fusion.py` (Choquet/Sugeno), `ml/eval_checkpoint.py`
+  (frozen cross-dataset evaluation), `ml/per_method.py`, `ml/explain.py` (grounded template explanation, never decides),
+  `ml/benchmark.py --suite flow`, `ml/experiments.py --shard`, lock-protected results appends.
+* Results: FF++ stage 4–7 grids, EXP-B1, EXP-X1/X2, EXP-Q1, BENCH-008, EXP-OF1, EXP-FZ1 (`results/`).
+* Result page shows a "What this result means" card built only from the report's own numbers.
+* Paper: FF++ and Celeb-DF sections, RQ4, authors and guide; compiles with pdflatex.
+* Branch mirrored to `model/phase2` for the review pull request.

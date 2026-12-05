@@ -49,7 +49,7 @@ results/       committed RAW measurements (benchmarks, literature checks); runs/
 
 ## Commands
 ```bash
-python manage.py test tests            # full suite (70 tests, CPU, ~45 s)
+python manage.py test tests            # full suite (73 tests, CPU, ~45 s)
 python -m ml.benchmark --suite all     # reproduce efficiency numbers
 python -m ml.download instructions     # dataset access steps
 ```
@@ -69,7 +69,9 @@ docs/SECURITY.md · docs/INSTALL.md · docs/SYNTHETIC_DATASET.md · docs/DEMO_GU
 * Tests set `VERITAS_OFFLINE=1` so no ImageNet weights are downloaded. CI fetches the SHA-pinned YuNet.
   OpenCV 5 has no Haar `CascadeClassifier`: without YuNet, preprocessing raises `DetectorUnavailable`.
 * Fixture-trained checkpoints are refused by inference unless `VERITAS_ALLOW_SYNTHETIC_CHECKPOINT=1` (tests only).
-* Paper numbers come only from `results/` via `python -m ml.report`. Detection results exist for WildDeepfake only
-  (EXP-W1–W4; deployed = Approach A, RD-20). FF++/Celeb-DF still blocked (B1/B2). WildDeepfake caches live in
+* Paper numbers come only from `results/` via `python -m ml.report`. Detection results exist for WildDeepfake
+  (EXP-W1–W5; deployed = Approach A, RD-20), FF++ c23 (EXP-A1/B0/B1/C1–C4) and Celeb-DF v2 cross-dataset (EXP-X1/X2).
+  FF++/Celeb-DF caches: `faces/ffpp/`, `faces/celebdf*/`, `feats/ffpp_*`, `feats/celebdf*` (ignored); raw data outside the repo.
+  Post-hoc studies: `ml/quantize.py`, `ml/fuzzy_fusion.py`, `ml/eval_checkpoint.py`, `ml/per_method.py`, `ml/explain.py`. WildDeepfake caches live in
   `faces/wilddeepfake/`, `feats/wilddeepfake_*` (ignored); `ml/wilddeepfake.py` rebuilds them. No further protocol
   revision may be run on the WildDeepfake test split (EXPERIMENT_REGISTRY, EXP-WDF-CV §6).
