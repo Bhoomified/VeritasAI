@@ -103,7 +103,20 @@ A 181.1 ms (sd of round means 27.4), B 184.5 (30.1), C 189.0 (17.7), Phase-1 Res
 A, B and C differ by less than the round-to-round noise. The baseline is 3.1–3.2× slower. The single-shot
 `cpu_ms_video` column in `results.csv` (5 timed runs) is too noisy for model choice and is not used for it.
 
-## Detection experiments on FF++ / Celeb-DF (BLOCKED BY EXTERNAL ACCESS – see BLOCKERS B1–B2)
+## Detection experiments on FF++ / Celeb-DF (data obtained 2026-12-05; EXPERIMENT IN PROGRESS)
+
+**Execution note (written 2026-12-05, before any FF++ or Celeb-DF result was seen).** FF++ c23 (original +
+Deepfakes, Face2Face, FaceSwap, NeuralTextures; 5 000 videos) was downloaded with the official script, and the
+518 official Celeb-DF v2 test videos were extracted from the team's licensed archive. The manifest uses the official
+pair split with 1:1 method-stratified balancing (`--fake-ratio 1`): train 1 440 / val 280 / test 280 videos
+(360 / 70 / 70 identity groups; 0 duplicates, 0 leakage, 0 corrupt). Faces: YuNet, 16 frames, margin 1.3, for FF++
+and Celeb-DF alike. The runs use `stage4_baselines`, `stage6_tristream`, `stage7_ablations` and
+`stage5_backbone_temporal` **exactly as committed before the data existed** (`--var DATA=.`). Selection, early
+stopping, calibration, threshold and band: FF++ val. FF++ test and Celeb-DF: read once per run. No configuration is
+added or changed after test results are seen; any later addition is labelled post hoc. The WildDeepfake-trained
+CV checkpoints (EXP-W4) are additionally evaluated, frozen, on Celeb-DF with faces re-extracted at their training
+margin 1.0 (`ml/eval_checkpoint.py`, EXP-X2).
+
 | ID | Question | Config | Data | Status |
 |---|---|---|---|---|
 | EXP-A1 | Frame-level baseline (mean prob / mean logit / max), frozen B0 | `configs/experiments/stage4_baselines.json` | FF++ c23 | BLOCKED |
