@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Settings &amp; privacy{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="eyebrow">Account</div><h1>Settings &amp; privacy</h1>
+  <p>Signed in as <strong>{{ user.username }}</strong>{% if user.email %} · {{ user.email }}{% endif %}</p></div></div>
+<div class="grid g-2">
+  <section class="card">
+    <div class="card-head"><h3>Change password</h3></div>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="password">
+      {% with form=pw_form %}{% include "partials/form_errors.html" %}{% endwith %}
+      {% for field in pw_form %}{% include "partials/field.html" %}{% endfor %}
+      <button class="btn primary" type="submit">Update password</button>
+    </form>
+  </section>
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><h3>Your data</h3><span class="pill"><svg class="icon sm"><use href="#i-lock"/></svg>private</span></div>
+      <div class="kv">
+        <span>Analyses on record</span><span>{{ n_records }}</span>
+        <span>Stored uploaded videos</span><span>{{ n_videos }}</span>
+        <span>Automatic video deletion</span><span>after {{ retention_days }} day{{ retention_days|pluralize }}</span>
+      </div>
+      <hr class="divider">
+      <ul class="small muted">
+        <li>Uploaded videos are stored outside the public web root and are only streamed to you.</li>
+        <li>Videos are never sent to external services. No third-party scripts run on this site.</li>
+        <li>Reports contain model scores and face-track statistics only; they do not contain frames.</li>
+      </ul>
+      <form method="post" action="{% url 'accounts:delete_videos' %}" data-confirm="Delete all uploaded videos? Reports are kept.">{% csrf_token %}
+        <button class="btn" type="submit"{% if not n_videos %} disabled{% endif %}><svg class="icon"><use href="#i-trash"/></svg>Delete all uploaded videos</button></form>
+    </section>
+    <section class="card">
+      <div class="card-head"><h3>Delete account</h3><span class="pill alert"><svg class="icon sm"><use href="#i-alert"/></svg>irreversible</span></div>
+      <p class="small muted">Permanently deletes your account, every analysis report and every uploaded video.</p>
+      <form method="post" action="{% url 'accounts:delete_account' %}" data-confirm="Permanently delete your account and all data?">{% csrf_token %}
+        {% for field in delete_form %}{% include "partials/field.html" %}{% endfor %}
+        <button class="btn danger" type="submit"><svg class="icon"><use href="#i-trash"/></svg>Delete my account</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

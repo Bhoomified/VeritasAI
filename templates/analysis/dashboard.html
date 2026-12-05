@@ -1,2 +1,46 @@
-{% extends "base.html" %}{% block title %}Dashboard — VeritasAI{% endblock %}{% block content %}<div class="page-head"><div><div class="eyebrow">PRIVATE DASHBOARD</div><h1>Welcome, {{ user.username }}.</h1><p class="muted">Upload a video to begin a transparent authenticity analysis.</p></div><a class="button" href="{% url 'analysis:upload' %}">+ Analyze video</a></div><div class="warning"><strong>MODEL NOT TRAINED / DEMO ONLY</strong><br>Analysis is blocked until you configure a valid checkpoint trained on labelled data.</div><h2>Recent analyses</h2>{% if recent %}<div class="table">{% for record in recent %}<a class="row" href="{% url 'analysis:detail' record.pk %}"><span>{{ record.original_filename }}</span><span class="pill {{ record.status }}">{{ record.status }}</span><span>{{ record.created_at|date:"M j, Y" }}</span></a>{% endfor %}</div>{% else %}<div class="empty card"><h3>No analyses yet</h3><p>Your private analysis history will appear here.</p><a class="button" href="{% url 'analysis:upload' %}">Upload first video</a></div>{% endif %}{% endblock %}
+{% extends "base.html" %}{% load veritas %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="eyebrow">Workspace</div><h1>Welcome, {{ user.username }}</h1>
+    <p>Your analyses are private to this account.</p></div>
+  <a class="btn primary" href="{% url 'analysis:upload' %}"><svg class="icon"><use href="#i-upload"/></svg>Analyse a video</a>
+</div>
 
+<section class="card">
+  <div class="card-head"><h3>Deployed detector</h3>
+    {% if model.available %}<span class="pill ok"><svg class="icon sm"><use href="#i-shield-check"/></svg>validated checkpoint</span>
+    {% else %}<span class="pill warn"><svg class="icon sm"><use href="#i-cpu-off"/></svg>unavailable</span>{% endif %}</div>
+  {% if model.available %}
+  <div class="kv">
+    <span>Version</span><span>{{ model.card.model_version|default:"—" }}</span>
+    <span>Backbone / head</span><span>{{ model.card.backbone }} / {{ model.card.head }}</span>
+    <span>Frames per video</span><span>{{ model.card.num_frames }}</span>
+    <span>Calibration</span><span>{{ model.card.calibration_method }}</span>
+    <span>Test ROC-AUC</span><span>{{ model.card.test_roc_auc|num:3 }}</span>
+    {% for name, auc in model.card.cross.items %}<span>{{ name }} ROC-AUC</span><span>{{ auc|num:3 }}</span>{% endfor %}
+  </div>
+  {% else %}
+  <p class="small muted">{{ model.reason }}</p>
+  {% endif %}
+</section>
+
+<div class="grid g-4 state-grid">
+  <div class="card stat"><div class="label">Analyses</div><div class="value">{{ total }}</div><div class="sub">{{ active }} in progress</div></div>
+  <div class="card stat"><div class="label"><svg class="icon sm"><use href="#i-shield-check"/></svg> Likely authentic</div><div class="value">{{ counts|get:"likely_authentic"|default:0 }}</div></div>
+  <div class="card stat"><div class="label"><svg class="icon sm"><use href="#i-alert"/></svg> Likely manipulated</div><div class="value">{{ counts|get:"likely_manipulated"|default:0 }}</div></div>
+  <div class="card stat"><div class="label"><svg class="icon sm"><use href="#i-help"/></svg> Inconclusive or no result</div><div class="value">{{ undecided }}</div></div>
+</div>
+
+<section class="card">
+  <div class="card-head"><h3>Recent analyses</h3><a class="btn ghost sm" href="{% url 'analysis:history' %}">View all<svg class="icon sm"><use href="#i-arrow-right"/></svg></a></div>
+  {% if recent %}
+  <div class="table-wrap"><table>{% include "partials/record_head.html" %}<tbody>
+    {% for record in recent %}{% include "partials/record_row.html" %}{% endfor %}
+  </tbody></table></div>
+  {% else %}
+  <div class="empty"><svg class="icon"><use href="#i-film"/></svg><p>No analyses yet.</p>
+    <a class="btn primary" href="{% url 'analysis:upload' %}">Upload your first video</a></div>
+  {% endif %}
+</section>
+{% endblock %}

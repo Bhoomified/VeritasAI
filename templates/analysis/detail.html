@@ -1,2 +1,154 @@
-{% extends "base.html" %}{% block title %}{{ record.original_filename }} — VeritasAI{% endblock %}{% block content %}<a class="back" href="{% url 'analysis:history' %}">← Back to history</a><div class="page-head"><div><div class="eyebrow">ANALYSIS RESULT</div><h1>{{ record.original_filename }}</h1></div><span class="pill {{ record.status }}">{{ record.status }}</span></div>{% if record.status == "completed" %}<div class="result card"><div class="result-label">PREDICTION</div><div class="prediction {{ record.prediction|lower }}">{{ record.prediction }}</div><div class="confidence">{{ record.confidence|floatformat:1 }} <small>confidence</small></div></div><div class="grid three stats"><div class="card"><small>Processed frames</small><strong>{{ record.frame_count }}</strong></div><div class="card"><small>Processing time</small><strong>{{ record.processing_duration|floatformat:2 }}s</strong></div><div class="card"><small>Model version</small><strong>{{ record.model_version }}</strong></div></div><div class="warning">This result is an ML estimate, not proof of authenticity. Performance depends on training data, video quality, faces detected and distribution shift.</div>{% elif record.status == "failed" %}<div class="error-card"><h2>Analysis could not be completed</h2><p>{{ record.error_details }}</p></div>{% else %}<div class="card"><h2>Processing…</h2><p>Your video is being prepared. Refresh this page shortly.</p></div>{% endif %}<form method="post" action="{% url 'analysis:delete' record.pk %}">{% csrf_token %}<button class="button danger" type="submit">Delete analysis and video</button></form>{% endblock %}
+{% extends "base.html" %}{% load veritas humanize %}
+{% block title %}{{ record.original_filename }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Analysis #{{ record.pk }} · {{ record.created_at|date:"Y-m-d H:i" }} UTC</div>
+    <h1 class="nowrap">{{ record.original_filename|truncatechars:60 }}</h1>
+  </div>
+  <div class="row">
+    <a class="btn ghost" href="{% url 'analysis:history' %}"><svg class="icon"><use href="#i-history"/></svg>History</a>
+    {% if record.is_active %}
+    <form method="post" action="{% url 'analysis:cancel' record.pk %}" data-confirm="Cancel this analysis?">{% csrf_token %}
+      <button class="btn" type="submit"><svg class="icon"><use href="#i-x-circle"/></svg>Cancel</button></form>
+    {% endif %}
+  </div>
+</div>
 
+{% if record.is_active %}
+{# ---------------- live progress: stages come from the server, never simulated ---------------- #}
+<div class="grid g-main">
+  <section class="card" data-status-url="{% url 'analysis:status' record.pk %}" aria-live="polite">
+    <div class="card-head"><h3>Analysis in progress</h3><span class="pill info"><span class="dot"></span><span id="stage-label">{{ record.get_stage_display }}</span></span></div>
+    <ol class="stepper">
+      {% for key, label in stages %}
+      <li data-stage="{{ forloop.counter }}" data-key="{{ key }}" class="{% if forloop.counter < record.stage_index %}done{% elif forloop.counter == record.stage_index %}current{% endif %}">
+        <span class="ix">{{ forloop.counter }}</span>{{ label }}<span class="t"></span>
+      </li>
+      {% endfor %}
+    </ol>
+    <p class="small muted">Stage timings are reported by the analysis pipeline as each step finishes. The page refreshes automatically when the result is ready.</p>
+  </section>
+  <aside class="card">
+    <div class="card-head"><h3>Upload</h3></div>
+    <div class="kv">
+      <span>Size</span><span>{{ record.file_size|filesize }}</span>
+      <span>Container</span><span>{{ record.container|default:"—"|upper }}</span>
+      <span>SHA-256</span><span class="tip" data-tip="{{ record.file_hash }}">{{ record.file_hash|truncatechars:14 }}</span>
+      <span>Submitted</span><span>{{ record.created_at|naturaltime }}</span>
+    </div>
+  </aside>
+</div>
+
+{% else %}
+{# ---------------- final report ---------------- #}
+<div class="grid g-main">
+  <div class="stack">
+    <section class="card">
+      <div class="verdict">
+        <div class="badge {{ record.state_tone }}"><svg class="icon lg" aria-hidden="true"><use href="#i-{{ record.result_state|state_icon }}"/></svg></div>
+        <div>
+          <div class="kicker">Result</div>
+          <h2>{% if record.result_state %}{{ record.get_result_state_display }}{% elif record.status == 'cancelled' %}Cancelled{% else %}{{ record.get_status_display }}{% endif %}</h2>
+          <p class="muted">{{ r.message|default:record.error_details|default:"No further information." }}</p>
+        </div>
+      </div>
+
+      {% if record.has_decision and record.probability_fake is not None %}
+      <hr class="divider">
+      <div class="between row">
+        <div><div class="kicker">{% if record.calibrated %}Calibrated probability of manipulation{% else %}Uncalibrated model score{% endif %}</div>
+          <div class="stat"><div class="value">{{ record.probability_fake|pct:1 }}</div></div></div>
+        {% if record.confidence is not None %}<div class="right"><div class="kicker">Confidence in this result</div><div class="stat"><div class="value">{{ record.confidence|pct:0 }}</div></div></div>{% endif %}
+      </div>
+      <div class="meter" role="img" aria-label="Score {{ record.probability_fake|pct:1 }}; threshold {{ record.threshold|pct:1 }}; inconclusive band ±{{ r.band|pct:1 }}">
+        <div class="band" data-left="{% band_left record.threshold r.band %}" data-w="{% band_width record.threshold r.band %}"></div>
+        <div class="fill {{ record.state_tone }}" data-w="{{ record.probability_fake|pctnum }}"></div>
+        <div class="thr" data-left="{{ record.threshold|pctnum }}"><span>threshold {{ record.threshold|num:2 }}</span></div>
+      </div>
+      <div class="meter-scale"><span>0 · authentic</span><span>0.5</span><span>1 · manipulated</span></div>
+      <div class="legend"><span><i class="c-band"></i>Inconclusive band (fitted on validation data)</span><span><i class="c-thr"></i>Decision threshold</span></div>
+      {% if not record.calibrated %}<div class="notice warn"><svg class="icon"><use href="#i-alert"/></svg><div>This checkpoint has no calibration map, so the score is not a probability and no confidence is shown.</div></div>{% endif %}
+      {% endif %}
+    </section>
+
+    {% if r.streams.gates %}
+    <section class="card">
+      <div class="card-head"><h3>Evidence streams</h3><span class="pill">tri-stream fusion</span></div>
+      <div class="kicker">Fusion gate weights (sum to 1)</div>
+      <div class="seg" role="img" aria-label="Gate weights: appearance {{ r.streams.gates.appearance|pct:0 }}, motion {{ r.streams.gates.motion|pct:0 }}, frequency {{ r.streams.gates.frequency|pct:0 }}">
+        <div class="c-appearance" data-flex="{{ r.streams.gates.appearance|num:4 }}">{{ r.streams.gates.appearance|pct:0 }}</div>
+        <div class="c-motion" data-flex="{{ r.streams.gates.motion|num:4 }}">{{ r.streams.gates.motion|pct:0 }}</div>
+        <div class="c-frequency" data-flex="{{ r.streams.gates.frequency|num:4 }}">{{ r.streams.gates.frequency|pct:0 }}</div>
+      </div>
+      <div class="legend"><span><i class="c-appearance"></i>Appearance</span><span><i class="c-motion"></i>Temporal differences</span><span><i class="c-frequency"></i>Frequency</span></div>
+      {% if r.streams.stream_scores %}
+      <hr class="divider">
+      <div class="kicker">Per-stream auxiliary scores (uncalibrated)</div>
+      <div class="stream-row"><span>Appearance</span><div class="bar-track"><div class="bar c-appearance" data-w="{{ r.streams.stream_scores.appearance|pctnum }}"></div></div><span class="right">{{ r.streams.stream_scores.appearance|num:2 }}</span></div>
+      <div class="stream-row"><span>Temporal</span><div class="bar-track"><div class="bar c-motion" data-w="{{ r.streams.stream_scores.motion|pctnum }}"></div></div><span class="right">{{ r.streams.stream_scores.motion|num:2 }}</span></div>
+      <div class="stream-row"><span>Frequency</span><div class="bar-track"><div class="bar c-frequency" data-w="{{ r.streams.stream_scores.frequency|pctnum }}"></div></div><span class="right">{{ r.streams.stream_scores.frequency|num:2 }}</span></div>
+      {% endif %}
+      <p class="small muted">{{ r.streams.note }}</p>
+    </section>
+    {% endif %}
+
+    {% if r.timeline %}
+    <section class="card">
+      <div class="card-head"><h3>Sampled frames</h3><span class="pill">{{ r.face.usable_frames|default:0 }}/{{ r.timeline|length }} with a tracked face</span></div>
+      <div class="timeline" role="list">
+        {% for f in r.timeline %}
+        <div role="listitem" class="f tip{% if f.face %} face{% endif %}" data-tip="frame {{ f.frame_index }} · {% if f.face %}face tracked{% else %}no usable face{% endif %}{% if f.attention is not None %} · attention {{ f.attention|num:3 }}{% endif %}">
+          {% if f.attention is not None %}<div class="w" data-h="{{ f.attention|pctnum }}"></div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="legend"><span><i class="c-face"></i>Tracked face</span><span><i class="c-noface"></i>No usable face</span>{% if r.timeline.0.attention is not None %}<span><i class="c-attn"></i>Temporal attention weight</span>{% endif %}</div>
+      <p class="small muted">Attention shows which sampled frames the temporal model weighted most. It is not a localisation of manipulated frames.</p>
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <div class="card-head"><h3>Limitations</h3></div>
+      <ul class="small muted">{% for l in r.limitations %}<li>{{ l }}</li>{% empty %}<li>A result is statistical evidence, not proof.</li>{% endfor %}</ul>
+    </section>
+  </div>
+
+  <aside class="stack">
+    {% if record.video and not record.video_deleted_at %}
+    <section class="card"><video class="player" controls preload="metadata" src="{% url 'analysis:video' record.pk %}"></video></section>
+    {% endif %}
+    <section class="card">
+      <div class="card-head"><h3>Metadata</h3></div>
+      <div class="kv">
+        <span>Model</span><span class="tip" data-tip="{{ record.model_version }}">{{ record.model_version|default:"—"|truncatechars:22 }}</span>
+        <span>Approach</span><span>{{ r.approach|default:"—" }}</span>
+        <span>Face detector</span><span>{{ record.detector|default:"—" }}</span>
+        <span>Face coverage</span><span>{{ record.face_ratio|pct:0 }}</span>
+        {% if r.face.multi_face_frames %}<span>Multi-face frames</span><span>{{ r.face.multi_face_frames }}</span>{% endif %}
+        {% if r.video.width %}<span>Resolution</span><span>{{ r.video.width }}×{{ r.video.height }}</span>{% endif %}
+        {% if r.video.duration %}<span>Duration</span><span>{{ r.video.duration|num:1 }} s</span>{% endif %}
+        <span>Size</span><span>{{ record.file_size|filesize }}</span>
+        <span>SHA-256</span><span class="tip" data-tip="{{ record.file_hash }}">{{ record.file_hash|truncatechars:14 }}</span>
+        <span>Device</span><span>{{ r.device|default:"—" }}</span>
+      </div>
+    </section>
+    {% if r.timings_ms %}
+    <section class="card">
+      <div class="card-head"><h3>Measured timings</h3></div>
+      <div class="kv">{% for k, v in r.timings_ms.items %}<span>{{ k|cut:"_ms"|capfirst }}</span><span>{{ v|ms }}</span>{% endfor %}</div>
+    </section>
+    {% endif %}
+    <section class="card">
+      <div class="card-head"><h3>Data controls</h3></div>
+      {% if record.video and not record.video_deleted_at %}
+      <form method="post" action="{% url 'analysis:delete_video' record.pk %}" data-confirm="Delete the uploaded video? The report is kept.">{% csrf_token %}
+        <button class="btn" type="submit"><svg class="icon"><use href="#i-trash"/></svg>Delete uploaded video</button></form>
+      {% else %}<p class="small muted">The uploaded video {% if record.video_deleted_at %}was deleted {{ record.video_deleted_at|naturaltime }}{% else %}is not stored{% endif %}.</p>{% endif %}
+      <form method="post" action="{% url 'analysis:delete' record.pk %}" data-confirm="Permanently delete this analysis and its video?">{% csrf_token %}
+        <button class="btn danger" type="submit"><svg class="icon"><use href="#i-trash"/></svg>Delete analysis</button></form>
+    </section>
+  </aside>
+</div>
+{% endif %}
+{% endblock %}

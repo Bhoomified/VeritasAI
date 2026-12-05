@@ -1,0 +1,10 @@
+{% load veritas humanize %}<tr>
+  <td><a href="{% url 'analysis:detail' record.pk %}">{{ record.original_filename|truncatechars:48 }}</a>
+    <div class="xs muted">{{ record.file_size|filesize }}{% if record.video_deleted_at %} · video deleted{% endif %}</div></td>
+  <td>{% if record.is_active %}<span class="pill info"><span class="dot"></span>{{ record.get_stage_display }}</span>
+      {% elif record.result_state %}<span class="pill {{ record.state_tone }}"><svg class="icon sm" aria-hidden="true"><use href="#i-{{ record.result_state|state_icon }}"/></svg>{{ record.get_result_state_display }}</span>
+      {% else %}<span class="pill"><svg class="icon sm" aria-hidden="true"><use href="#i-x-circle"/></svg>{{ record.get_status_display }}</span>{% endif %}</td>
+  <td class="num">{% if record.has_decision and record.probability_fake is not None %}{{ record.probability_fake|num:3 }}{% if not record.calibrated %}<span class="xs muted"> raw</span>{% endif %}{% else %}—{% endif %}</td>
+  <td class="num">{% if record.processing_duration %}{{ record.processing_duration|num:1 }} s{% else %}—{% endif %}</td>
+  <td class="nowrap"><span title="{{ record.created_at|date:'Y-m-d H:i' }} UTC">{{ record.created_at|naturaltime }}</span></td>
+</tr>
