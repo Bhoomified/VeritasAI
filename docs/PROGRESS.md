@@ -34,7 +34,8 @@ BLOCKED BY EXTERNAL ACCESS · NOT IMPLEMENTED.
 * Docs: ARCHITECTURE_DECISIONS, SECURITY, INSTALL, SYNTHETIC_DATASET, DEMO_GUIDE, CHANGELOG_PHASE2,
   VIVA_PREPARATION, FINAL_IMPLEMENTATION_REPORT, README. Paper draft (MD + LaTeX).
 * GitHub push access was granted mid-session (B6 resolved). The branch is pushed.
-* Tests: 63 pass (8 original + 33 ML + 22 web).
+* CI caught the OpenCV 5 Haar removal; fixed with `DetectorUnavailable` and a YuNet download step in CI.
+* Tests: 64 pass (8 original + 34 ML + 22 web).
 
 ## 2026-12-05 – session 1
 * Audit written (`docs/PHASE1_AUDIT.md`): 14 findings. The main ones are test-set seed selection (F1)

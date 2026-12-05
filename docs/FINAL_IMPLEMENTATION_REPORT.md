@@ -11,7 +11,7 @@ detection accuracy exists anywhere in the repository, the app or the paper. Thre
 need a team member (BLOCKERS B1–B3). Once they are done, the commands in §6 produce the missing results
 without code changes.
 
-Test suite: **63 tests pass** on CPU in ~15 s (8 original, 33 ML, 22 web). The same suite runs in
+Test suite: **64 tests pass** on CPU in ~16 s (8 original, 34 ML, 22 web; 2 skip with a reason when YuNet is absent). The same suite runs in
 GitHub Actions with `DEBUG=False`.
 
 ## 2. Status by deliverable

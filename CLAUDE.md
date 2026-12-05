@@ -47,7 +47,7 @@ results/       committed RAW measurements (benchmarks, literature checks); runs/
 
 ## Commands
 ```bash
-python manage.py test tests            # full suite (~40 tests, CPU, < 1 min)
+python manage.py test tests            # full suite (64 tests, CPU, ~15 s)
 python -m ml.benchmark --suite all     # reproduce efficiency numbers
 python -m ml.download instructions     # dataset access steps
 ```
@@ -55,7 +55,8 @@ python -m ml.download instructions     # dataset access steps
 ## Living documents (update as you work)
 docs/PHASE2_MASTER_PLAN.md · docs/PROGRESS.md · docs/RESEARCH_DECISIONS.md ·
 docs/EXPERIMENT_REGISTRY.md · docs/DATASET_REGISTRY.md · docs/ARCHITECTURE_DECISIONS.md ·
-docs/BLOCKERS.md · docs/CHANGELOG_PHASE2.md · docs/FINAL_IMPLEMENTATION_REPORT.md
+docs/BLOCKERS.md · docs/CHANGELOG_PHASE2.md · docs/FINAL_IMPLEMENTATION_REPORT.md ·
+docs/SECURITY.md · docs/INSTALL.md · docs/SYNTHETIC_DATASET.md · docs/DEMO_GUIDE.md · docs/VIVA_PREPARATION.md
 
 ## Environment notes
 * Cloud container: 4 vCPU Xeon @2.3 GHz, 15 GB RAM, no GPU. Network allowlist: PyPI,
@@ -63,4 +64,7 @@ docs/BLOCKERS.md · docs/CHANGELOG_PHASE2.md · docs/FINAL_IMPLEMENTATION_REPORT
   openaccess.thecvf.com, raw/media.githubusercontent.com. ImageNet weights are cached in ~/.cache/torch.
 * YuNet: `ml/weights/face_detection_yunet_2023mar.onnx` (SHA-256 pinned in `ml/faces.py`; ignored by git;
   `python -c "from ml.faces import download_yunet; download_yunet()"`).
-* Tests set `VERITAS_OFFLINE=1` so no weights are downloaded in CI.
+* Tests set `VERITAS_OFFLINE=1` so no ImageNet weights are downloaded. CI fetches the SHA-pinned YuNet.
+  OpenCV 5 has no Haar `CascadeClassifier`: without YuNet, preprocessing raises `DetectorUnavailable`.
+* Fixture-trained checkpoints are refused by inference unless `VERITAS_ALLOW_SYNTHETIC_CHECKPOINT=1` (tests only).
+* Paper numbers come only from `results/` via `python -m ml.report`. Detection accuracy: none yet (B1–B3).
