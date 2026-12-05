@@ -15,10 +15,26 @@ BLOCKED BY EXTERNAL ACCESS · NOT IMPLEMENTED.
 | 4–7 | Approaches A/B/C (cached) and D (fine-tune) training engines | VERIFIED COMPLETE as engineering (synthetic fixtures). No real trained model: BLOCKED |
 | 7 | Calibration (Platt/temperature), abstention, risk–coverage, bootstrap CI | VERIFIED COMPLETE (unit tests) |
 | 8 | Cross-dataset, synthetic Dataset D | BLOCKED BY EXTERNAL ACCESS (B2, B5) |
-| 9 | Benchmarks: params/GMAC/latency reproduced, ONNX 2.2×, INT8 negative result | VERIFIED COMPLETE (BENCH-001..003) |
-| 10 | Orchestrator, model registry, frontend redesign | see below |
-| 11 | Security hardening, CI | see below |
-| 12 | Paper, viva, final report | see below |
+| 9 | Benchmarks: params/GMAC/latency reproduced, ONNX 2.2×, INT8 negative result, 3-repeat variance, preprocessing stages | VERIFIED COMPLETE (BENCH-001..003, 005, 006). Preprocessing on real faces (BENCH-004) BLOCKED |
+| 10 | Orchestrator, model registry, frontend redesign (8 pages, strict CSP, rendered and screenshot-checked) | VERIFIED COMPLETE (22 web tests). Mode B UI with a real checkpoint IMPLEMENTED BUT NOT YET VALIDATED |
+| 11 | Security hardening, GitHub Actions CI | VERIFIED COMPLETE (tests; CI run on push) |
+| 12 | Paper (MD + LaTeX), docs, viva, demo guide, final report | Written. Accuracy sections BLOCKED (B1/B2). LaTeX not compiled here (no TeX) |
+
+## 2026-12-05 – session 1 (continued)
+* Web layer: orchestrator, model registry, security hardening and the full frontend committed. Pages
+  were rendered in Chromium and checked: no console errors, no CSP violations, mobile layout checked.
+  Fixed during that check: wrong URL name on the result page, logout still accepting GET, the hidden
+  error box showing on the upload page, and missing vertical spacing.
+* Inference refuses fixture-trained checkpoints. `ml.report` excludes synthetic rows.
+* `deploy_cost` mislabelled GMACs as `gflops`. Fixed.
+* BENCH-005 (3 repeats): latency spread up to 31 %, rankings stable, baseline/tri-stream 3.45×.
+* BENCH-006: the frequency stream had been estimated at 0.3 ms per frame but measured ~2.4 ms. The
+  FFT was optimised to 19.5 ms per video. RD-04 corrected.
+* Notebooks aligned with config-hashed caches and the results directory. CI workflow added.
+* Docs: ARCHITECTURE_DECISIONS, SECURITY, INSTALL, SYNTHETIC_DATASET, DEMO_GUIDE, CHANGELOG_PHASE2,
+  VIVA_PREPARATION, FINAL_IMPLEMENTATION_REPORT, README. Paper draft (MD + LaTeX).
+* GitHub push access was granted mid-session (B6 resolved). The branch is pushed.
+* Tests: 63 pass (8 original + 33 ML + 22 web).
 
 ## 2026-12-05 – session 1
 * Audit written (`docs/PHASE1_AUDIT.md`): 14 findings. The main ones are test-set seed selection (F1)

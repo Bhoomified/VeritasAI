@@ -45,13 +45,16 @@ python -c "from ml.faces import download_yunet; download_yunet()"
 ```
 ImageNet backbone weights are downloaded by torchvision on first use into `~/.cache/torch`.
 If YuNet is unavailable, preprocessing falls back to OpenCV Haar cascades and records which detector was used.
+OpenCV 5 no longer ships `CascadeClassifier` in the main module, so with OpenCV ≥ 5 (the tested version)
+**YuNet is required**. Without it, preprocessing stops with a clear "face detector unavailable" error and
+the web app reports *Model Unavailable*.
 
 ## 5. Run the web app
 ```bash
 python manage.py runserver
 ```
-Open http://127.0.0.1:8000. Without `MODEL_CHECKPOINT_PATH`, uploads are validated and faces tracked,
-but every analysis ends in **Model Unavailable**. This is intentional: no result is shown without a
+Open http://127.0.0.1:8000. Without `MODEL_CHECKPOINT_PATH`, uploads are validated, but every analysis
+stops at the model-loading stage with **Model Unavailable**. This is intentional: no result is shown without a
 validated checkpoint.
 
 To deploy a trained model, set in `.env`:

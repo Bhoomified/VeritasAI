@@ -118,7 +118,7 @@ layer is added later, it may only paraphrase `record.report` and must be labelle
 **Decision.**
 * `load_checkpoint` accepts only `veritas-v2/v3` checkpoints that carry evaluation metrics, loads them
   with `weights_only=True`, and refuses checkpoints flagged `synthetic_fixture`.
-* No checkpoint → Model Unavailable. Faces are still tracked but no score is shown.
+* No checkpoint → Model Unavailable at the first stage. No face processing runs and no score is shown.
 * "Confidence" is shown only when the score is calibrated. Otherwise the UI says "uncalibrated model score".
 * Gate weights and auxiliary stream scores are labelled as model weighting, not explanation.
 * The research page reads committed result files at request time and shows "Pending" where no
