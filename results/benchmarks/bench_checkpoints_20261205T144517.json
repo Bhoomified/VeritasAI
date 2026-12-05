@@ -1,0 +1,114 @@
+{
+ "env": {
+  "utc": "2026-12-05T14:43:05.800684+00:00",
+  "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "logical_cpus": 4,
+  "torch_threads": 4,
+  "torch": "2.15.0+cu132",
+  "onnxruntime": "1.29.0",
+  "opencv": "5.1.0",
+  "python": "3.13.18"
+ },
+ "config": {
+  "suite": "checkpoints",
+  "backbones": [
+   "mobilenet_v3_small",
+   "mobilenet_v3_large",
+   "shufflenet_v2_x1_0",
+   "efficientnet_b0",
+   "efficientnet_b4",
+   "resnext50_32x4d"
+  ],
+  "frames": 16,
+  "size": 224,
+  "threads": 4,
+  "warmup": 3,
+  "repeats": 20,
+  "repeats_pre": 5,
+  "video": null,
+  "checkpoint": null,
+  "checkpoints": [
+   "checkpoints/20261205T143732_efficientnet_b0_frame_prob_cv-A.pt",
+   "checkpoints/20261205T143924_efficientnet_b0_gru_cv-B.pt",
+   "checkpoints/20261205T144015_efficientnet_b0_fusion-amf-gated-md0.2-aux0.3-signed_cv-C.pt",
+   "checkpoints/20261205T114252_resnext50_32x4d_lstm_phase1_baseline.pt"
+  ],
+  "rounds": 5,
+  "out": "results/benchmarks"
+ },
+ "checkpoints": [
+  {
+   "checkpoint": "20261205T143732_efficientnet_b0_frame_prob_cv-A.pt",
+   "head": "frame_prob",
+   "backbone": "efficientnet_b0",
+   "params_M": 4.011389,
+   "round_means_ms": [
+    229.1087231000347,
+    160.1044756000192,
+    149.73283694962447,
+    186.85501465042762,
+    179.69545794985606
+   ],
+   "mean_ms": 181.0993016499924,
+   "sd_of_round_means_ms": 27.43953857452283,
+   "p50_ms": 177.65839500134462,
+   "p95_ms": 246.59607550092915,
+   "repeats_per_round": 20
+  },
+  {
+   "checkpoint": "20261205T143924_efficientnet_b0_gru_cv-B.pt",
+   "head": "gru",
+   "backbone": "efficientnet_b0",
+   "params_M": 4.111038,
+   "round_means_ms": [
+    227.79240685031255,
+    155.49632384972938,
+    146.94954575024894,
+    188.2858466500693,
+    204.05276590026915
+   ],
+   "mean_ms": 184.51537780012586,
+   "sd_of_round_means_ms": 30.0736577167138,
+   "p50_ms": 182.97599149991584,
+   "p95_ms": 252.34853195051983,
+   "repeats_per_round": 20
+  },
+  {
+   "checkpoint": "20261205T144015_efficientnet_b0_fusion-amf-gated-md0.2-aux0.3-signed_cv-C.pt",
+   "head": "fusion",
+   "backbone": "efficientnet_b0",
+   "params_M": 4.610441,
+   "round_means_ms": [
+    216.4656692004428,
+    192.59492619985394,
+    176.2349799497315,
+    164.51268034998066,
+    195.16162180025276
+   ],
+   "mean_ms": 188.99397550005233,
+   "sd_of_round_means_ms": 17.707774796811034,
+   "p50_ms": 191.8160529985471,
+   "p95_ms": 237.01592005108978,
+   "repeats_per_round": 20
+  },
+  {
+   "checkpoint": "20261205T114252_resnext50_32x4d_lstm_phase1_baseline.pt",
+   "head": "lstm",
+   "backbone": "resnext50_32x4d",
+   "params_M": 23.345858,
+   "round_means_ms": [
+    523.271599749387,
+    635.4198810495291,
+    555.2032661498743,
+    597.8932830497797,
+    620.8681347497986
+   ],
+   "mean_ms": 586.5312329496737,
+   "sd_of_round_means_ms": 41.66879316031217,
+   "p50_ms": 576.4880694987369,
+   "p95_ms": 790.1829325486689,
+   "repeats_per_round": 20
+  }
+ ]
+}

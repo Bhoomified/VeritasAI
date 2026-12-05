@@ -631,7 +631,8 @@
     "std_auc": 0.033326364199183,
     "seconds": 132.0
    },
-   "chosen_utc": "2026-12-05T14:37:31.383501+00:00"
+   "chosen_utc": "2026-12-05T14:37:31.383501+00:00",
+   "final_run": "checkpoints/20261205T144015_efficientnet_b0_fusion-amf-gated-md0.2-aux0.3-signed_cv-C.pt"
   }
  }
 }

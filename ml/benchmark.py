@@ -212,9 +212,41 @@ def suite_preprocess(a):
     return rows + [row]
 
 
+def suite_checkpoints(a):
+    """Interleaved latency of trained checkpoints (network only: backbone + head, batch 1, T frames).
+
+    Each round times every checkpoint in a rotated order, so slow phases of a shared VM hit all
+    models alike. Reported: per-round means, mean of round means, and p50/p95 over all runs."""
+    from .inference import load_checkpoint
+    models = []
+    for path in a.checkpoints:
+        m, ck, _ = load_checkpoint(path, torch.device("cpu"))
+        m.eval()
+        T, S, fd = int(ck.get("num_frames", a.frames)), int(ck.get("img_size", a.size)), int(ck.get("freq_dim", 64))
+        x, f, mk = torch.rand(1, T, 3, S, S), torch.rand(1, T, fd), torch.ones(1, T, dtype=torch.bool)
+        fn = (lambda m=m, x=x, f=f, mk=mk: m.head(m.features(x), f, mk)) if hasattr(m, "head") else (lambda m=m, x=x: m(x))
+        models.append({"checkpoint": Path(path).name, "head": ck.get("head"), "backbone": ck.get("backbone"),
+                       "params_M": sum(p.numel() for p in m.parameters()) / 1e6, "fn": fn, "runs": [], "rounds": []})
+    for r in range(a.rounds):
+        order = models[r % len(models):] + models[:r % len(models)]
+        for mod in order:
+            lat = latency(mod["fn"], a.warmup, a.repeats)
+            mod["rounds"].append(lat["mean_ms"])
+            mod["runs"].append(lat)
+    out = []
+    for mod in models:
+        out.append({"checkpoint": mod["checkpoint"], "head": mod["head"], "backbone": mod["backbone"],
+                    "params_M": mod["params_M"], "round_means_ms": mod["rounds"],
+                    "mean_ms": statistics.fmean(mod["rounds"]), "sd_of_round_means_ms": statistics.pstdev(mod["rounds"]),
+                    "p50_ms": statistics.median(r["p50_ms"] for r in mod["runs"]),
+                    "p95_ms": max(r["p95_ms"] for r in mod["runs"]), "repeats_per_round": a.repeats})
+        print(f"{mod['checkpoint'][:60]:60s} {out[-1]['mean_ms']:7.1f} ms (sd of rounds {out[-1]['sd_of_round_means_ms']:.1f})")
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--suite", default="all", choices=["backbones", "models", "onnx", "preprocess", "all"])
+    ap.add_argument("--suite", default="all", choices=["backbones", "models", "onnx", "preprocess", "checkpoints", "all"])
     ap.add_argument("--backbones", nargs="*", default=DEFAULT_BACKBONES)
     ap.add_argument("--frames", type=int, default=16)
     ap.add_argument("--size", type=int, default=224)
@@ -224,6 +256,8 @@ def main(argv=None):
     ap.add_argument("--repeats-pre", type=int, default=5)
     ap.add_argument("--video")
     ap.add_argument("--checkpoint", help="benchmark ONNX parity on a trained checkpoint instead")
+    ap.add_argument("--checkpoints", nargs="*", default=[], help="trained checkpoints for --suite checkpoints")
+    ap.add_argument("--rounds", type=int, default=5, help="interleaved rounds for --suite checkpoints")
     ap.add_argument("--out", default="results/benchmarks")
     a = ap.parse_args(argv)
     torch.set_num_threads(a.threads)
@@ -241,6 +275,8 @@ def main(argv=None):
         res["onnx"] = suite_onnx(a, model)
     if a.suite in ("preprocess", "all"):
         res["preprocess"] = suite_preprocess(a)
+    if a.suite == "checkpoints":
+        res["checkpoints"] = suite_checkpoints(a)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     p = out / f"bench_{a.suite}_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}.json"
