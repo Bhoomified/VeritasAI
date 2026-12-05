@@ -1,0 +1,13 @@
+{
+ "results_dir": "results",
+ "artefacts": {
+  "efficiency": [
+   "results/benchmarks/bench_backbones_20261205T074339.json",
+   "results/benchmarks/bench_models_20261205T074415.json"
+  ],
+  "latency_backbones.png": [
+   "results/benchmarks/bench_backbones_20261205T074339.json"
+  ]
+ },
+ "real_runs": 0
+}
