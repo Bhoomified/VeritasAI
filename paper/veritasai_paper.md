@@ -24,8 +24,13 @@ split, three seeds), every EfficientNet-B0 head clearly outperformed the reprodu
 baseline (test ROC-AUC 0.79–0.81 against 0.72). The tri-stream fusion, however, did not improve on simple
 averaging of per-frame probabilities (0.789 ± 0.015 against 0.806 ± 0.001 after cross-validated
 selection). The frequency stream alone was close to chance, and the gate weighted appearance most.
-At a 10 % target selective risk, the deployed model abstains on most test videos. Cross-dataset
-evaluation on FaceForensics++ and Celeb-DF v2 is pending dataset access. The system is deployed as a
+At a 10 % target selective risk, the deployed model abstains on most test videos. On FaceForensics++ c23
+with frozen features every model was weak (test AUC 0.61–0.70). There the tri-stream model was one point
+above frame averaging and four above the baseline, and the lightest backbones (ShuffleNetV2, MobileNetV3-Small)
+did best. Transfer to the 518 Celeb-DF v2 test videos depended on the training set. FF++-trained B0 and
+ResNeXt50 models were close to chance (0.51–0.60). WildDeepfake-trained temporal models transferred much better
+than frame averaging: tri-stream 0.741 against 0.654, a paired difference of +0.086 (95 % CI 0.042–0.131).
+Static INT8 quantisation and an optical-flow stream were measured and rejected. The system is deployed as a
 privacy-preserving web application that refuses to report a result without a validated checkpoint.
 
 **Index Terms**: deepfake detection, video forensics, efficient neural networks, multi-stream fusion, calibration, selective classification.
@@ -142,8 +147,8 @@ face ratio < 0.5 → *Insufficient Facial Evidence*; |p − t| < b → *Inconclu
 calibrated checkpoints.
 
 ## IV. Experimental Protocol
-**Data actually used.** FaceForensics++, Celeb-DF v2 and DFDC could not yet be obtained (access
-requests pending). All detection results therefore use **WildDeepfake** [WDF]: 707 internet videos and
+**Data actually used.** Three datasets were used; DFDC could not be obtained. **WildDeepfake** [WDF]
+has 707 internet videos and
 7,314 face sequences (3,805 real, 3,509 fake), distributed by the authors with an official train/test
 split by source video and already cropped to 224 × 224 faces. We take one sequence as one sample,
 sample 16 frames uniformly across it, and apply the same JPEG q95 round trip as for videos. Validation
@@ -152,12 +157,15 @@ from 507 / 85 / 115 source videos; no source video crosses splits). Every archiv
 its published SHA-256. YuNet boxes cover 0.97 of the provided crop side, so the crops correspond to a
 crop margin of 1.0, and the deployed pipeline re-crops uploaded videos with YuNet at that margin.
 
-**Planned benchmark data (pending).** Training and validation use FaceForensics++ c23 with the official pair split (360/70/70
-source pairs, i.e. 720/140/140 original videos). Fakes are capped at a 1:1 ratio with reals per split (method-stratified) for training
-and validation, and the test distribution is reported as is. Celeb-DF v2 is used only for its 518
-official test videos. The DFDC sample is an optional development set. All other splits group videos
-by every identity they involve (union-find over source and target identities and file hashes), and
-leakage checks abort preparation if any group crosses splits.
+**FaceForensics++ c23** [FFPP] (original and Deepfakes, Face2Face, FaceSwap, NeuralTextures; 5,000 videos
+downloaded with the official script) uses the official pair split (360/70/70 pairs). Fakes are capped at
+1:1 per split (method-stratified), giving 1,440/280/280 train/validation/test videos from 360/70/70
+identity groups, with no duplicate files, corrupt videos or identity leaks. **Celeb-DF v2** [CDF] contributes only its 518
+official test videos (178 real, 340 fake, 75 identity groups) and is never used for any choice. FF++ and
+Celeb-DF faces come from YuNet tracks (16 frames, margin 1.3); for WildDeepfake-trained models Celeb-DF faces
+are re-extracted at their margin of 1.0. The FF++ runs use the experiment configurations exactly as committed
+before the data were obtained. Union-find over identities and file hashes groups all splits, and
+preparation aborts on any leak.
 
 **Approaches.** (A) frame-level classifier on frozen features with mean-probability, mean-logit and
 max aggregation; (B) frozen backbone + temporal head {mean, max, LSTM, GRU, TCN, attention} over six
@@ -234,6 +242,13 @@ against 132.1 ± 16.7 ms for PyTorch eager in the same session, with a maximum l
 3.7·10⁻⁹. Dynamic INT8 quantisation shrank the model from 18.4 MB to 5.4 MB but was 7× slower
 (950 ms) on this CPU, a negative result. It is not deployed.
 
+**Further deployment optimisations (EXP-Q1, BENCH-008, EXP-OF1).** We then quantised the trained
+backbone with *static* (calibrated) INT8, calibrating on validation frames only. The fully quantised model was
+13 % faster (45.3 against 52.3 ms for 16 frames) but its test AUC fell from 0.808 to 0.484. The variant that was
+best on validation (percentile calibration, convolutions only) kept 0.659 test AUC but was 2.6× slower, so INT8 is
+not deployed. An optical-flow motion stream costs 4.2–115 ms per 16 frame pairs with OpenCV DIS or Farnebäck, and
+581–1,024 ms (52.7–140.6 GMACs) with RAFT-small, before any flow encoder. Our feature-difference stream costs 0.01 ms.
+
 ### B. Detection performance on WildDeepfake (measured)
 All rows: frozen ImageNet backbone, cached features, CPU training, official WildDeepfake test split
 (806 sequences, 396 real / 410 fake), mean ± std over seeds 42–44. Coverage is the share of test videos
@@ -297,25 +312,86 @@ and calibration degrades with them (ECE up to 0.19), so the validation-fitted ba
 degraded video. The clean value (0.807) differs slightly from Table III (0.808) because this evaluation
 re-applies the inference JPEG round trip to the already JPEG-coded test strips.
 
+### C. Detection performance on FaceForensics++ c23 (measured)
+Frozen ImageNet features, 3 seeds; selection, calibration, threshold and band on FF++ validation (280 videos);
+FF++ test (280, 1:1) and Celeb-DF evaluated once per run. Per-method AUC: the 35 test fakes of one method
+against all 140 test reals.
+
+**Table VII. FF++ c23 main results.**
+
+| Model | GMACs | Val AUC | Test AUC | DF / F2F / FS / NT |
+|---|---|---|---|---|
+| ResNeXt50 + LSTM (Phase-1 baseline) | 67.65 | 0.621 | 0.627 ± 0.008 | 0.72 / 0.56 / 0.60 / 0.64 |
+| B0 frame-probability mean (A) | 6.15 | 0.651 | 0.658 ± 0.007 | 0.79 / 0.60 / 0.61 / 0.64 |
+| B0 tri-stream, gated (C, pre-registered) | 6.16 | 0.717 | 0.669 ± 0.017 | 0.75 / 0.63 / 0.70 / 0.60 |
+| B0 tri-stream, motion = both | 6.16 | 0.725 | 0.685 ± 0.033 | 0.83 / 0.66 / 0.71 / 0.55 |
+| ShuffleNetV2 + mean (top-3 of grid) | 2.30 | 0.741 | **0.700 ± 0.002** | – |
+| ShuffleNetV2 + max (top-3 of grid) | 2.30 | 0.740 | 0.689 ± 0.007 | – |
+| MobileNetV3-S + attention (top-3 of grid) | 0.88 | 0.741 | 0.642 ± 0.006 | – |
+
+In the 30-run backbone × temporal-head grid (selection by validation only), validation AUC ranged from
+0.590–0.651 for ResNeXt50, 0.683–0.713 for B0, and up to 0.741 for ShuffleNetV2 and MobileNetV3-Small.
+Tri-stream ablations (test AUC, mean over 3 seeds): appearance 0.681, motion 0.650, frequency 0.521 (near
+chance, collapsed to near-constant scores), a+m 0.684, a+f 0.682, m+f 0.689, all three 0.669; fusion concat
+0.677, equal 0.670, learned 0.672 (best validation AUC, 0.744); without the auxiliary loss 0.638, without
+modality dropout 0.685; 5, 8, 10 and 16 frames 0.591, 0.588, 0.677 and 0.669. Validation AUC exceeded test
+AUC by 3–7 points for the fusion heads.
+
+### D. Cross-dataset generalisation to Celeb-DF v2 (measured)
+All models frozen; calibration, threshold and band from their own validation data; 518 official test videos.
+
+**Table VIII. Celeb-DF v2 test AUC by training set.**
+
+| Training set | Model | In-domain test AUC | Celeb-DF AUC [95 % CI] |
+|---|---|---|---|
+| FF++ c23 | ResNeXt50 + LSTM | 0.627 | 0.602 ± 0.004 |
+| FF++ c23 | B0 frame mean (A) | 0.658 | 0.567 ± 0.013 |
+| FF++ c23 | B0 tri-stream (C) | 0.669 | 0.566 ± 0.024 |
+| FF++ c23 | ShuffleNetV2 + mean | 0.700 | 0.642 ± 0.003 |
+| FF++ c23 | MobileNetV3-S + attention | 0.642 | **0.717 ± 0.008** |
+| WildDeepfake | ResNeXt50 + LSTM (seed 42) | 0.721 | 0.617 [0.560, 0.667] |
+| WildDeepfake | B0 frame mean (A, deployed, seed 42) | 0.808 | 0.654 [0.603, 0.708] |
+| WildDeepfake | B0 GRU (B, seed 42) | 0.798 | 0.723 [0.674, 0.770] |
+| WildDeepfake | B0 tri-stream (C, seed 42) | 0.769 | **0.741** [0.693, 0.785] |
+
+For the WildDeepfake models, a paired video-level bootstrap gives C − A = +0.086 [0.042, 0.131], B − A = +0.067
+[0.032, 0.103] and C − B = +0.018 [−0.006, 0.043]. The in-domain ranking reverses out of domain.
+
 ## VI. Discussion
 **RQ1 (accuracy cost of efficiency).** On WildDeepfake there is none relative to the Phase-1
 architecture. Frozen EfficientNet-B0 features with any head beat frozen ResNeXt50 features with an LSTM
 by 7–9 AUC points at 11× fewer MACs. Both use frozen features, so this compares the two designs as built
-in this project, not fine-tuned state-of-the-art detectors.
+in this project, not fine-tuned state-of-the-art detectors. On FF++ the gap is smaller but in the same direction
+(B0 heads 0.61–0.69 against 0.63), and the two cheapest backbones were the most accurate frozen models
+(ShuffleNetV2 0.700 at 2.30 GMACs). Frozen features leave all models far below fine-tuned FF++ detectors, so the
+fine-tuning study (RQ6) is needed for competitive FF++ numbers.
 
 **RQ2 (temporal vs frame-level aggregation).** Under single-split selection, the GRU and the tri-stream
 head overfit. Their training loss fell to 0.03–0.30 while validation loss rose, and their small
 validation lead (not significant under a grouped bootstrap) turned into a test deficit. Cross-validated
 selection chose 5 epochs for both, stabilised the GRU (seed std 0.031 → 0.005) and narrowed the gap to
 frame averaging, but did not reverse it. With 507 training source videos, the 3.8 k-parameter frame
-averager generalised best.
+averager generalised best in-domain. On FF++, the tri-stream head was 1 point above frame averaging (within
+seed noise).
 
 **RQ3 (do motion and frequency add information?).** Motion carries signal on its own (0.724), and adding
 it to appearance helps (0.793 vs 0.770). Frequency alone is close to chance on these repeatedly
 re-compressed internet videos (0.572 test, 0.506 for the CV model's frequency head), and the gate gives
 appearance most of the weight (0.73 / 0.16 / 0.12). Gated fusion was the weakest of the four fusion
 variants. Equal-weight fusion reached 0.800, still not above frame averaging. Modality dropout
-mattered (−2.4 points without it).
+mattered (−2.4 points without it). On FF++ the picture is similar: frequency alone is at chance (0.521), motion
+helps most on the identity-swap methods (FaceSwap 0.61 → 0.70) but not on NeuralTextures, and the auxiliary loss
+mattered (−3.1 points without it) while modality dropout did not. A post-hoc fuzzy-integral (Choquet) fusion of
+the three stream scores, fitted on validation, gained up to 0.012 validation AUC but no test AUC (0.776–0.777 vs
+0.785 for a plain mean), so it was not adopted.
+
+**RQ4 (cross-dataset generalisation).** The answer depends on the training data. Trained on WildDeepfake, the
+temporal models transfer clearly better than frame averaging: the tri-stream model reaches 0.741 on Celeb-DF
+against 0.654 for the deployed frame averager (+0.086, CI excludes 0), even though it was weaker in-domain. This
+supports the generalisation part of the hypothesis for in-the-wild training data. It rests on one seed per model
+and one dataset pair. Trained on FF++ with frozen features, every B0 and ResNeXt50 model is close to chance on Celeb-DF
+(0.55–0.60). Only the light MobileNetV3-S + attention model transferred reasonably (0.717). We did not change the
+deployed model on the basis of Celeb-DF, which would turn it into a selection set.
 
 **RQ5 (calibration and abstention).** Platt scaling gives ECE 0.10–0.12. Because the classifiers reach
 only about 0.8 AUC, a 10 % selective-risk target forces a wide inconclusive band. The deployed model
@@ -324,8 +400,7 @@ The web application therefore reports most in-the-wild uploads as Inconclusive. 
 behaviour of the decision policy, not a defect, but it limits the system's practical value at this
 accuracy level.
 
-**Pending.** RQ4 (cross-dataset generalisation) needs FaceForensics++ and Celeb-DF v2. RQ6
-(fine-tuning) needs a GPU. The FF++ protocol and code are in place, and the frequency-shortcut check
+**Pending.** RQ6 (fine-tuning) needs a GPU. The notebooks are prepared, and the frequency-shortcut check
 (c23 vs c40) remains planned.
 
 ## VII. Limitations and Ethics
@@ -335,7 +410,10 @@ one shared virtual CPU. Absolute numbers will differ on other hardware, although
 stable across repeats. WildDeepfake supplies face crops made by its authors' detector, not by YuNet, and its sequences are not
 full videos, so in-the-wild uploads see a slightly different crop distribution. Its validation split
 (85 source videos) is small, and the CV revision of the selection protocol was decided after seeing
-test results (it is disclosed and reported alongside the original). Results on any one dataset may not
+test results (it is disclosed and reported alongside the original). The FF++ validation split (280 videos)
+over-estimated test AUC by 3–7 points for the fusion heads. All FF++ and Celeb-DF results use frozen
+ImageNet features; fine-tuned models may behave differently. The WildDeepfake → Celeb-DF comparison uses one
+seed per model. Results on any one dataset may not
 transfer to newer generators. Datasets are
 used under their research licences and are not redistributed. A consented synthetic test set is
 planned under a written protocol that forbids impersonating non-consenting people. The deployed
@@ -349,8 +427,11 @@ CPU latency than a ResNeXt50-BiLSTM baseline. On WildDeepfake it also clearly ou
 baseline architecture (test AUC about 0.79 against 0.72). The additional streams did not pay off,
 however: simple averaging of frame probabilities on the same encoder was at least as accurate (0.806)
 and is the model we deploy. Frequency evidence was near chance on re-compressed internet video. These
-in-domain results support the efficiency part of the hypothesis and not the multi-stream part. The
-cross-dataset part remains to be tested on FaceForensics++ and Celeb-DF v2.
+in-domain results support the efficiency part of the hypothesis and not the multi-stream part. On FF++ with
+frozen features every model was weak, and the lightest backbones were the most accurate. The generalisation part found
+mixed support. Trained on in-the-wild data, the temporal and tri-stream models transferred to Celeb-DF v2
+markedly better than frame averaging (0.741 against 0.654). Trained on FF++, frozen models barely transferred at all.
+Fine-tuning is the next step.
 
 ## Acknowledgment
 `<ACKNOWLEDGEMENTS – guide, department, compute providers>`
