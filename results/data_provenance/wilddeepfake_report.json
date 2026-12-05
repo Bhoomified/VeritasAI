@@ -1,0 +1,66 @@
+{
+ "dataset": "wilddeepfake",
+ "layout": "wilddeepfake",
+ "root": "hf://xingjunm/WildDeepfake@f3835aaf281dd9f8d79b51c4e02f050d3f7af0b4",
+ "manifest_version": 2,
+ "split_protocol": "val = grouped 0.15 of official train, seed 42; test = official test split",
+ "digest": "0fb2191c962d3ced",
+ "validation": {
+  "n_videos": 7314,
+  "labels_valid": true,
+  "corrupt": [],
+  "duplicate_hashes": {},
+  "leakage": []
+ },
+ "stats": {
+  "by_split": {
+   "test": {
+    "videos": 806,
+    "real": 396,
+    "fake": 410,
+    "groups": 115,
+    "methods": {
+     "wild": 410,
+     "": 396
+    }
+   },
+   "train": {
+    "videos": 5520,
+    "real": 2886,
+    "fake": 2634,
+    "groups": 507,
+    "methods": {
+     "wild": 2634,
+     "": 2886
+    }
+   },
+   "val": {
+    "videos": 988,
+    "real": 523,
+    "fake": 465,
+    "groups": 85,
+    "methods": {
+     "wild": 465,
+     "": 523
+    }
+   }
+  },
+  "by_method": {
+   "wild": 3509,
+   "": 3805
+  },
+  "compression": {
+   "png-crops": 7314
+  },
+  "frames": {
+   "min": 51,
+   "median": 105,
+   "max": 29008
+  }
+ },
+ "notes": [
+  "unit = provided face sequence; group = source video archive (official split is by video)",
+  "faces were cropped by the dataset authors (not YuNet); geometry matches margin 1.0",
+  "val = grouped 0.15 of official train, seed 42; test = official test split"
+ ]
+}
