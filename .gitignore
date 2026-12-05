@@ -38,7 +38,7 @@ Thumbs.db
 faces/
 feats/
 report/
-results.csv
+/results.csv
 ml/weights/
 *.onnx
 *.npz

@@ -1,0 +1,20 @@
+{
+ "name": "wdf_baseline",
+ "description": "Reproduced Phase-1 baseline (frozen ResNeXt50 features + LSTM) on WildDeepfake, same protocol as wdf_main.",
+ "vars": {
+  "DATA": "."
+ },
+ "defaults": {
+  "--epochs": 40,
+  "--seeds": 3,
+  "--patience": 8,
+  "--cost": true
+ },
+ "runs": [
+  {
+   "--feats": "${DATA}/feats/wilddeepfake_resnext50_32x4d",
+   "--head": "lstm",
+   "--tag": "_phase1_baseline"
+  }
+ ]
+}

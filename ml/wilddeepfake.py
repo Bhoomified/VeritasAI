@@ -254,6 +254,8 @@ def cmd_split(a):
     fdir = faces_dir(out)
     rows = [json.loads(l) for l in (fdir / "wilddeepfake_rows.jsonl").read_text().splitlines() if l.strip()]
     rows = [r for r in rows if not r.get("empty")]
+    short = [r for r in rows if float(r["face_ratio"]) < a.min_face_ratio]   # same rule as ml.prepare faces
+    rows = [r for r in rows if float(r["face_ratio"]) >= a.min_face_ratio]
     meta = json.loads((Path(a.data) / "archives.json").read_text())
     processed = {r["archive"] for r in rows}
     missing = [f["path"] for f in meta["files"] if f["path"] not in processed]
@@ -275,6 +277,9 @@ def cmd_split(a):
     notes = ["unit = provided face sequence; group = source video archive (official split is by video)",
              "faces were cropped by the dataset authors (not YuNet); geometry matches margin 1.0",
              f"val = grouped {a.val:.2f} of official train, seed {a.seed}; test = official test split"]
+    if short:
+        notes.append(f"{len(short)} sequences shorter than {a.min_face_ratio:.0%} of {cache_config().num_frames} frames "
+                     f"excluded (face ratio rule of ml.prepare faces)")
     if missing:
         notes.append(f"{len(missing)} archives not processed: {missing[:5]}")
     rep = D.DatasetReport("wilddeepfake", "wilddeepfake", f"hf://{REPO}@{meta.get('revision')}",
@@ -300,5 +305,6 @@ if __name__ == "__main__":
     s.add_argument("--faces", default="faces/wilddeepfake")
     s.add_argument("--val", type=float, default=0.15)
     s.add_argument("--seed", type=int, default=42)
+    s.add_argument("--min-face-ratio", type=float, default=0.5)
     a = ap.parse_args()
     {"index": cmd_index, "build": cmd_build, "split": cmd_split}[a.cmd](a)
