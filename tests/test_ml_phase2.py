@@ -249,6 +249,7 @@ class TrainingSmokeTests(SimpleTestCase):
             best_val = max(v["val_auc"] for v in m["per_seed"].values())
             self.assertEqual(m["per_seed"][m["selected_seed"]]["val_auc"], best_val)
             load_checkpoint.cache_clear()
+            self.enterContext(mock.patch.dict(os.environ, {"VERITAS_ALLOW_SYNTHETIC_CHECKPOINT": "1"}))
             model, ck, _ = load_checkpoint(m["checkpoint"], torch.device("cpu"))
             self.assertEqual(ck["format"], "veritas-v3")
             self.assertIn("calibration", ck)
@@ -275,6 +276,11 @@ class TrainingSmokeTests(SimpleTestCase):
             track = FaceTrack(faces, np.array([True, True, True, False]), [0, 3, 7, 11], "yunet",
                               sharpness=[10.0] * 3, face_px=[80.0] * 3, config_digest="x")
             load_checkpoint.cache_clear()
+            from ml.inference import InferenceError
+            with self.assertRaises(InferenceError):          # fixture-trained heads are refused by default
+                load_checkpoint(m["checkpoint"])
+            load_checkpoint.cache_clear()
+            self.enterContext(mock.patch.dict(os.environ, {"VERITAS_ALLOW_SYNTHETIC_CHECKPOINT": "1"}))
             with mock.patch("ml.inference.extract_face_track", return_value=track):
                 out = analyse_video(str(vid), m["checkpoint"])
             self.assertIn(out.state, (ResultState.LIKELY_AUTHENTIC, ResultState.LIKELY_MANIPULATED, ResultState.INCONCLUSIVE))
@@ -300,6 +306,7 @@ class TrainingSmokeTests(SimpleTestCase):
             bad = Path(d) / "bad.mp4"
             bad.write_bytes(b"not a video")
             load_checkpoint.cache_clear()
+            self.enterContext(mock.patch.dict(os.environ, {"VERITAS_ALLOW_SYNTHETIC_CHECKPOINT": "1"}))
             self.assertEqual(analyse_video(str(bad), m["checkpoint"]).state, ResultState.UNSUPPORTED_VIDEO)
 
 

@@ -275,6 +275,7 @@ def main(argv=None):
                 "calibrated": calib["method"] != "none",
                 "calibration": calib, "metrics": best["res"], "selected_seed": best["seed"],
                 "preprocess": meta.get("preprocess"), "feature_cache": str(feats), "trained_on": meta.get("splits", {}),
+                "synthetic_fixture": bool(meta.get("synthetic_fixture", False)),
                 "model_version": f"veritas-{run_id}", "created_utc": datetime.now(timezone.utc).isoformat()}, ck)
 
     x1 = data["train"][0][:1].to(dev)
@@ -312,7 +313,7 @@ def main(argv=None):
            "dataset": feats.name, "seeds": a.seeds, "head_params": count_params(model),
            "head_ms": round(head_ms, 3), "train_s": round(train_seconds, 1), **cost,
            "val_auc_best": round(best["val_auc"], 4), "temperature": round(calib["temperature"], 3),
-           "threshold": round(calib["threshold"], 4)}
+           "threshold": round(calib["threshold"], 4), "synthetic": bool(meta.get("synthetic_fixture", False))}
     for split, summ in summary.items():
         key = split.split(":")[0]
         for k, v in summ.items():

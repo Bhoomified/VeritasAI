@@ -109,6 +109,8 @@ def load_checkpoint(checkpoint_path, device=None):
             raise ValueError("not a VeritasAI checkpoint (train with ml.train_head or ml.finetune)")
         if not ck.get("metrics"):
             raise ValueError("checkpoint carries no evaluation metrics – refusing an unvalidated model")
+        if ck.get("synthetic_fixture") and os.getenv("VERITAS_ALLOW_SYNTHETIC_CHECKPOINT") != "1":
+            raise ValueError("checkpoint was trained on synthetic test fixtures – it is not a detector")
         bb = Backbone(ck["backbone"], pretrained=False)
         fd = ck.get("freq_dim", 64)
         if ck["kind"] == "head":
