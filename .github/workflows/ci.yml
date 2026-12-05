@@ -29,6 +29,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements.txt
+      - name: Cache YuNet face detector
+        uses: actions/cache@v4
+        with:
+          path: ml/weights
+          key: yunet-2023mar-8f2383e4
+      - name: Fetch YuNet (SHA-256 verified by ml.faces.download_yunet)
+        run: python -c "from ml.faces import download_yunet; print(download_yunet())"
       - name: Django system checks
         run: |
           python manage.py check

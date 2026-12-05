@@ -87,6 +87,15 @@ def _iou(a, b):
     return inter / (a[2] * a[3] + b[2] * b[3] - inter + 1e-6)
 
 
+class DetectorUnavailable(RuntimeError):
+    """Neither the verified YuNet model nor an OpenCV Haar cascade can be loaded."""
+
+
+def detector_available(model_path=None) -> bool:
+    path = Path(model_path) if model_path else DEFAULT_MODEL_DIR / YUNET_FILE
+    return path.exists() or hasattr(cv2, "CascadeClassifier")
+
+
 class FaceCropper:
     def __init__(self, size=224, margin=1.3, det_width=480, score=0.6, model_path=None, config=None):
         if config is not None:
@@ -101,9 +110,14 @@ class FaceCropper:
             except Exception:
                 pass
         if self.kind == "haar":
+            # OpenCV >= 5 removed CascadeClassifier from the main module: no silent degradation
+            if not hasattr(cv2, "CascadeClassifier"):
+                raise DetectorUnavailable(
+                    f"YuNet model not found at {path} and this OpenCV build ({cv2.__version__}) has no Haar "
+                    "cascades. Run: python -c \"from ml.faces import download_yunet; download_yunet()\"")
             self.det = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
             if self.det.empty():
-                raise RuntimeError("No face detector available (YuNet missing and Haar failed to load).")
+                raise DetectorUnavailable("No face detector available (YuNet missing and Haar failed to load).")
 
     def detect_scored(self, frame):
         """Return list of ((x, y, w, h), score) in full-resolution coordinates."""

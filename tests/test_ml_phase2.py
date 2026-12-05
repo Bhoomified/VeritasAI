@@ -4,7 +4,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from unittest import mock
+from unittest import mock, skipUnless
 
 import numpy as np
 import torch
@@ -14,7 +14,8 @@ os.environ.setdefault("VERITAS_OFFLINE", "1")
 
 from ml import datasets as D
 from ml import evaluation as E
-from ml.faces import FaceCropper, FaceTrack, PreprocessConfig, extract_face_track, freq_features, jpeg_roundtrip
+from ml.faces import (FaceCropper, FaceTrack, PreprocessConfig, detector_available, extract_face_track, freq_features,
+                      jpeg_roundtrip)
 from ml.fixtures import make_feature_cache, make_video
 from ml.inference import ResultState, analyse_video, decide, load_checkpoint
 from ml.nets import FusionHead, build_any_head, motion_features
@@ -156,6 +157,7 @@ class PreprocessTests(SimpleTestCase):
         self.assertNotEqual(PreprocessConfig(num_frames=16).digest(), PreprocessConfig(num_frames=8).digest())
         self.assertEqual(PreprocessConfig().digest(), PreprocessConfig().digest())
 
+    @skipUnless(detector_available(), "no face detector (YuNet missing, OpenCV without Haar)")
     def test_blank_video_has_no_usable_faces_and_records_detector(self):
         with tempfile.TemporaryDirectory() as d:
             v = make_video(Path(d) / "blank.mp4", frames=20, blank=True)
@@ -166,6 +168,7 @@ class PreprocessTests(SimpleTestCase):
             self.assertIn(tr.detector, ("yunet", "haar"))
             self.assertEqual(tr.config_digest, cfg.digest())
 
+    @skipUnless(detector_available(), "no face detector (YuNet missing, OpenCV without Haar)")
     def test_short_video_is_padded_with_unusable_frames(self):
         with tempfile.TemporaryDirectory() as d:
             v = make_video(Path(d) / "short.mp4", frames=3, blank=True)
@@ -281,6 +284,7 @@ class TrainingSmokeTests(SimpleTestCase):
                 load_checkpoint(m["checkpoint"])
             load_checkpoint.cache_clear()
             self.enterContext(mock.patch.dict(os.environ, {"VERITAS_ALLOW_SYNTHETIC_CHECKPOINT": "1"}))
+            self.enterContext(mock.patch("ml.inference._cropper", return_value=None))   # track is mocked
             with mock.patch("ml.inference.extract_face_track", return_value=track):
                 out = analyse_video(str(vid), m["checkpoint"])
             self.assertIn(out.state, (ResultState.LIKELY_AUTHENTIC, ResultState.LIKELY_MANIPULATED, ResultState.INCONCLUSIVE))
@@ -296,6 +300,21 @@ class TrainingSmokeTests(SimpleTestCase):
             low = FaceTrack(faces, np.array([True, False, False, False]), [0, 3, 7, 11], "yunet")
             with mock.patch("ml.inference.extract_face_track", return_value=low):
                 self.assertEqual(analyse_video(str(vid), m["checkpoint"]).state, ResultState.INSUFFICIENT_FACES)
+
+    def test_missing_detector_reports_model_unavailable(self):
+        from ml.faces import DetectorUnavailable
+        from ml.train_head import main
+        with tempfile.TemporaryDirectory() as d:
+            feats = make_feature_cache(Path(d) / "feats", n_train=16, n_val=8, n_test=8, T=4, D=None)
+            m = main(["--feats", str(feats), "--head", "gru", "--epochs", "1", "--hid", "16",
+                      "--out", f"{d}/ck", "--results", f"{d}/res", "--device", "cpu"])
+            vid = make_video(Path(d) / "v.mp4", frames=12)
+            load_checkpoint.cache_clear()
+            self.enterContext(mock.patch.dict(os.environ, {"VERITAS_ALLOW_SYNTHETIC_CHECKPOINT": "1"}))
+            with mock.patch("ml.inference._cropper", side_effect=DetectorUnavailable("x")):
+                out = analyse_video(str(vid), m["checkpoint"])
+            self.assertEqual(out.state, ResultState.MODEL_UNAVAILABLE)
+            self.assertIsNone(out.probability_fake)
 
     def test_unreadable_video_is_unsupported(self):
         from ml.train_head import main

@@ -6,7 +6,7 @@
 
 {% if not model.available %}
 <div class="notice warn"><svg class="icon"><use href="#i-cpu-off"/></svg><div><strong>No validated detector is deployed.</strong>
-  You can still upload a video; it will be checked and its faces tracked, but the analysis will end in
+  You can still upload a video. The server validates the file, but the analysis stops at the first stage with
   <em>Model Unavailable</em>. No authenticity result is shown without a trained, evaluated checkpoint.</div></div>
 {% endif %}
 

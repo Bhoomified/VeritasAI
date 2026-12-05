@@ -14,6 +14,7 @@ Safety rules (no confident WRONG answers, no fabricated confidence)
 """
 from __future__ import annotations
 
+import logging
 import os
 import pickle
 import time
@@ -25,10 +26,11 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .faces import (DEFAULT_MODEL_DIR, YUNET_FILE, FaceCropper, PreprocessConfig, extract_face_track,
+from .faces import (DEFAULT_MODEL_DIR, YUNET_FILE, DetectorUnavailable, FaceCropper, PreprocessConfig, extract_face_track,
                     freq_features, jpeg_roundtrip, probe_video)
 from .nets import STREAMS, Backbone, FrameModel, VideoModel, build_any_head, build_head
 
+log = logging.getLogger("veritasai.inference")
 MIN_FACE_RATIO = float(os.getenv("MIN_FACE_RATIO", "0.5"))
 UNCERTAIN_BAND = float(os.getenv("UNCERTAIN_BAND", "0.1"))
 MAX_VIDEO_SECONDS = float(os.getenv("MAX_VIDEO_SECONDS", "600"))
@@ -189,6 +191,11 @@ def analyse_video(video_path, checkpoint_path=None, progress=None, min_face_rati
     cfg = PreprocessConfig(num_frames=T, size=int(ck.get("img_size", 224)), margin=float(cfg_d.get("margin", 1.3)))
     try:
         track = extract_face_track(video_path, _cropper(cfg.size, cfg.margin), cfg)
+    except DetectorUnavailable as exc:
+        log.error("face detector unavailable: %s", exc)
+        return AnalysisOutcome(ResultState.MODEL_UNAVAILABLE,
+                               "The face detector is not installed on this server, so no analysis can be made.",
+                               video=vinfo, **base)
     except ValueError as exc:
         return AnalysisOutcome(ResultState.UNSUPPORTED_VIDEO, str(exc), video=vinfo, **base)
     timings["face_extraction_ms"] = (time.perf_counter() - t) * 1000
