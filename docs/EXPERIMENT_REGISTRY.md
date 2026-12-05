@@ -257,7 +257,7 @@ to both classes; calibration and threshold frozen. Single pass, no selection.
 | Brightness | −40 / +40 | 0.668 / 0.667 | 0.618 / 0.621 | 0.386 / 0.375 | 0.077 / 0.069 |
 | Dropped frames | 25 % / 50 % | 0.669 / 0.634 | 0.629 / 0.589 | 0.379 / 0.407 | 0.088 / 0.049 |
 
-Finding. Every perturbation lowers AUC by 3–9 points from an already weak clean level; blur σ 2 and 4× downscaling
+Finding. Every perturbation lowers AUC by 2–9 points from an already weak clean level; blur σ 2 and 4× downscaling
 hurt most (−8 to −9), as on WildDeepfake (EXP-W5). JPEG effects are not monotonic in quality (q70 < q50), which at
 n = 280 is within noise. The clean value differs from the run's 0.692 because this evaluation re-applies the
 inference JPEG round trip to the already JPEG-coded test strips.
