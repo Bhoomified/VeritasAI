@@ -325,3 +325,35 @@ class OnnxParityTests(SimpleTestCase):
             out = ort.InferenceSession(f"{d}/m.onnx", providers=["CPUExecutionProvider"]).run(
                 None, {"frames": v.numpy(), "freq": f.numpy()})[0]
         np.testing.assert_allclose(out, ref, atol=1e-4)
+
+
+class ReportTests(SimpleTestCase):
+    def test_report_excludes_synthetic_and_never_invents_metrics(self):
+        from ml.report import build, mean_of
+        with tempfile.TemporaryDirectory() as d:
+            res = Path(d) / "res"
+            res.mkdir()
+            # hand-written rows exercise the parser only (no accuracy is claimed anywhere)
+            (res / "results.csv").write_text(
+                "run_id,approach,backbone,head,synthetic,test_roc_auc,gmacs\n"
+                "a,C,efficientnet_b0,fusion,True,0.99,6.16\n"
+                "b,B,efficientnet_b0,gru,False,0.81±0.01,6.16\n")
+            prov = build(res, Path(d) / "nobench", Path(d) / "out")
+            self.assertEqual(prov["real_runs"], 1)
+            table = (Path(d) / "out" / "accuracy.md").read_text()
+            self.assertIn("0.81±0.01", table)
+            self.assertNotIn("0.99", table)
+            self.assertIn("--", table)                     # missing metrics stay missing
+            self.assertFalse((Path(d) / "out" / "efficiency.md").exists())
+        self.assertEqual(mean_of("0.8123±0.0100"), 0.8123)
+        self.assertIsNone(mean_of(""))
+
+    def test_faces_dir_requires_unambiguous_cache(self):
+        from ml.prepare import faces_dir
+        with tempfile.TemporaryDirectory() as d:
+            for dig in ("aaa", "bbb"):
+                (Path(d) / dig).mkdir()
+                (Path(d) / dig / "preprocess.json").write_text("{}")
+            with self.assertRaises(FileNotFoundError):
+                faces_dir(d)
+            self.assertEqual(faces_dir(d, "bbb").name, "bbb")

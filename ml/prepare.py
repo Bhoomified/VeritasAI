@@ -139,6 +139,22 @@ def _work(job):
         return path, {"error": str(e)}, False
 
 
+def faces_dir(root, digest: str | None = None) -> Path:
+    """Resolve faces/<name>/ to its config-hashed sub-directory (used by notebooks and features).
+    With several preprocessing configs present, pass `digest` explicitly: picking one silently
+    could mix caches built with different settings."""
+    root = Path(root)
+    if digest:
+        d = root / digest
+        if not (d / "preprocess.json").exists():
+            raise FileNotFoundError(f"{d} is not a face cache")
+        return d
+    found = sorted(p.parent for p in root.glob("*/preprocess.json"))
+    if len(found) != 1:
+        raise FileNotFoundError(f"expected exactly one face cache under {root}, found {[p.name for p in found]}; pass digest=")
+    return found[0]
+
+
 def video_uid(row) -> str:
     """Content-addressed if the manifest has a SHA-256, else path-addressed."""
     if row.get("sha256"):

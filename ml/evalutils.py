@@ -76,4 +76,4 @@ def deploy_cost(model, frames=16, threads=4, freq_dim=64):
     ms = time_it(lambda: m(x, f), 2, 5)
     torch.set_num_threads(old)
     return {"params_M": round(sum(p.numel() for p in m.parameters()) / 1e6, 2),
-            "gflops": round(fc.get_total_flops() / 2e9, 2), "cpu_ms_video": round(ms, 1)}
+            "gmacs": round(fc.get_total_flops() / 2e9, 2), "cpu_ms_video": round(ms, 1)}
