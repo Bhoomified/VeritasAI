@@ -164,17 +164,59 @@ margin 1.0 (`ml/eval_checkpoint.py`, EXP-X2).
 
 | ID | Question | Config | Data | Status |
 |---|---|---|---|---|
-| EXP-A1 | Frame-level baseline (mean prob / mean logit / max), frozen B0 | `configs/experiments/stage4_baselines.json` | FF++ c23 | BLOCKED |
-| EXP-B0 | Phase-1 baseline reproduced: ResNeXt50 features + LSTM | stage4_baselines | FF++ c23 | BLOCKED |
+| EXP-A1 | Frame-level baseline (mean prob / mean logit / max), frozen B0 | `configs/experiments/stage4_baselines.json` | FF++ c23 | DONE |
+| EXP-B0 | Phase-1 baseline reproduced: ResNeXt50 features + LSTM | stage4_baselines | FF++ c23 | DONE |
 | EXP-B1 | Backbone × temporal grid (MBV3-S/L, ShuffleNetV2, B0, ResNeXt50 × mean/max/LSTM/GRU/TCN/attn) | `stage5_backbone_temporal.json` | FF++ c23 | BLOCKED |
-| EXP-C1 | Tri-stream, gated, md 0.2, aux 0.3, 3 seeds | `stage6_tristream.json` | FF++ → Celeb-DF | BLOCKED |
-| EXP-C2 | Stream ablations a, m, f, am, af, mf, amf | `stage7_ablations.json` | FF++ → Celeb-DF | BLOCKED |
-| EXP-C3 | Fusion concat / equal / learned / gated; no modality dropout; no aux loss | stage7_ablations | FF++ | BLOCKED |
-| EXP-C4 | Frame count 5 / 8 / 10 / 16 (subsampled cache) + 20 (separate cache) | stage7_ablations | FF++ | BLOCKED |
-| EXP-D1 | Fine-tuning: unfreeze 0 / 2 / 3 stages, B0 + attn | notebook 04 | FF++ (GPU) | BLOCKED |
-| EXP-X1 | Cross-dataset FF++ → Celeb-DF v2 (518 official test videos) for the final models | – | Celeb-DF | BLOCKED |
+| EXP-C1 | Tri-stream, gated, md 0.2, aux 0.3, 3 seeds | `stage6_tristream.json` | FF++ → Celeb-DF | DONE |
+| EXP-C2 | Stream ablations a, m, f, am, af, mf, amf | `stage7_ablations.json` | FF++ → Celeb-DF | DONE |
+| EXP-C3 | Fusion concat / equal / learned / gated; no modality dropout; no aux loss | stage7_ablations | FF++ | DONE |
+| EXP-C4 | Frame count 5 / 8 / 10 / 16 (subsampled cache) + 20 (separate cache) | stage7_ablations | FF++ | DONE |
+| EXP-D1 | Fine-tuning: unfreeze 0 / 2 / 3 stages, B0 + attn | Kaggle notebook K2 (local package) | FF++ (GPU) | BLOCKED (B4: needs GPU) |
+| EXP-X1 | Cross-dataset FF++ → Celeb-DF v2 (518 official test videos) for the final models | `--cross` in all runs | Celeb-DF | DONE |
 | EXP-R1 | Robustness: JPEG q, blur, downscale, brightness on the FF++ test set | `ml/robustness.py` | FF++ | BLOCKED |
 | EXP-S1 | Synthetic Dataset D, evaluated separately, then as augmentation | `docs/SYNTHETIC_DATASET.md` | D | BLOCKED (B5) |
+
+### FF++ c23 results (EXP-A1, B0, C1–C4, X1; measured 2026-12-05) · `results/results.csv`, `results/per_method_ffpp.json`
+Frozen ImageNet features, 3 seeds (mean ± sd), early stopping/calibration/threshold/band on FF++ val (280 videos),
+FF++ test (280, 1:1) and Celeb-DF (518) read once per run. Per-method AUC = that method's 35 test fakes vs all 140 test reals.
+
+| Model | val AUC | FF++ test AUC | Celeb-DF AUC | DF / F2F / FS / NT test AUC |
+|---|---|---|---|---|
+| Phase-1 baseline ResNeXt50 + LSTM (EXP-B0) | 0.621 | 0.627 ± 0.008 | **0.602 ± 0.004** | 0.72 / 0.56 / 0.60 / 0.64 |
+| A frame-probability mean (EXP-A1) | 0.651 | 0.658 ± 0.007 | 0.567 ± 0.013 | 0.79 / 0.60 / 0.61 / 0.64 |
+| A frame-logit mean | 0.654 | 0.662 ± 0.008 | 0.561 ± 0.015 | 0.79 / 0.60 / 0.62 / 0.63 |
+| A frame max | 0.635 | 0.613 ± 0.006 | 0.551 ± 0.003 | 0.71 / 0.51 / 0.62 / 0.61 |
+| **C tri-stream, gated (pre-registered main model, EXP-C1)** | 0.717 | 0.669 ± 0.017 | 0.566 ± 0.024 | 0.75 / 0.63 / 0.70 / 0.60 |
+| C tri-stream, motion = both | 0.725 | **0.685 ± 0.033** | 0.577 ± 0.048 | 0.83 / 0.66 / 0.71 / 0.55 |
+
+Stream, fusion and training ablations (EXP-C2–C4, gated unless stated; same protocol):
+
+| Variant | val | test | Celeb-DF | | Variant | val | test | Celeb-DF |
+|---|---|---|---|---|---|---|---|---|
+| appearance only | 0.684 | 0.681 ± 0.007 | 0.585 | | concat fusion | 0.726 | 0.677 ± 0.007 | 0.571 |
+| motion only | 0.698 | 0.650 ± 0.019 | 0.577 | | equal fusion | 0.728 | 0.670 ± 0.025 | 0.579 |
+| frequency only | 0.590 | 0.521 ± 0.004 | 0.577 | | learned fusion | **0.744** | 0.672 ± 0.029 | 0.575 |
+| appearance + motion | 0.723 | 0.684 ± 0.006 | 0.564 | | no modality dropout | 0.712 | 0.685 ± 0.010 | 0.577 |
+| appearance + frequency | 0.707 | 0.682 ± 0.013 | 0.569 | | no auxiliary loss | 0.716 | 0.638 ± 0.011 | 0.557 |
+| motion + frequency | 0.720 | **0.689 ± 0.022** | 0.539 | | temperature scaling | 0.717 | 0.669 ± 0.017 (ECE 0.070 vs 0.065) | 0.566 |
+| 5 frames | 0.624 | 0.591 ± 0.011 | 0.528 | | 10 frames | 0.687 | 0.677 ± 0.019 | 0.512 |
+| 8 frames | 0.672 | 0.588 ± 0.036 | 0.539 | | 16 frames (main) | 0.717 | 0.669 ± 0.017 | 0.566 |
+
+Findings. (1) With frozen ImageNet features FF++ c23 is hard for every head: test AUC 0.61–0.69. The best FF++
+models stay far below fine-tuned detectors in the literature, so fine-tuning (EXP-D1, Kaggle notebook K2) is needed
+for competitive FF++ numbers. (2) In-domain, the tri-stream model beats frame averaging by about 1 AUC point (0.669
+vs 0.658; within seed noise) and the reproduced Phase-1 baseline by 4 points, at 11× fewer MACs. (3) Deepfakes is
+easiest (0.71–0.83) and NeuralTextures hardest (0.53–0.64). Motion helps on the identity-swap methods (FaceSwap
+0.61 → 0.70), but not on NeuralTextures. (4) Frequency alone is at chance (0.521) and collapses to near-constant
+scores (ECE ≈ 0), as on WildDeepfake. (5) The auxiliary loss helps here (−3.1 points without it), which it did not
+on WildDeepfake. Modality dropout makes no difference. (6) Fewer frames hurt clearly (5–8 frames: −8 points).
+(7) **Cross-dataset: every FF++-trained frozen model is near chance on Celeb-DF (0.51–0.60).** The largest, slowest
+model (ResNeXt50 + LSTM) transfers best (0.602), but all CIs are wide and the spread is small. This is the opposite of
+the WildDeepfake → Celeb-DF result (EXP-X2), where the tri-stream model transferred best (0.741). Generalisation
+claims therefore depend on the training data, and the hypothesis is not supported for FF++ training with frozen features.
+(8) Selecting on FF++ val would pick learned fusion (val 0.744), which tests at 0.672. Validation over-estimates
+test by 3–7 points for the fusion heads, the same over-fitting pattern as EXP-W1 on 280 validation videos.
+The identical configuration run twice (stage 6 and stage 7 `amf`) gave identical numbers (deterministic pipeline).
 
 ### EXP-X2 results: frozen WildDeepfake checkpoints → Celeb-DF v2 (measured 2026-12-05) · `results/cross/`
 518 official Celeb-DF test videos (178 real, 340 fake), YuNet faces at the checkpoints' training margin 1.0, B0 or
