@@ -384,7 +384,8 @@
     "std_auc": 0.02529366238839186,
     "seconds": 56.7
    },
-   "chosen_utc": "2026-12-05T13:37:41.812746+00:00"
+   "chosen_utc": "2026-12-05T13:37:41.812746+00:00",
+   "final_run": "checkpoints/20261205T143924_efficientnet_b0_gru_cv-B.pt"
   },
   "C": {
    "feats": "feats/wilddeepfake_efficientnet_b0",
