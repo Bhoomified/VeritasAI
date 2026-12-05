@@ -390,3 +390,67 @@ class FolderLayoutTests(SimpleTestCase):
             self.assertEqual(g["p01_a"], g["p02_a"])
             self.assertEqual(g["p01_a"], g["p01+p02_0"])
             self.assertNotEqual(g["p03_a"], g["p01_a"])
+
+
+class WildDeepfakeAdapterTests(SimpleTestCase):
+    """The WildDeepfake adapter on a tiny synthetic archive with the dataset's layout."""
+
+    def _tar(self, root, vid, cls, seqs):
+        import io
+        import tarfile
+        import cv2
+        p = Path(root) / f"{vid}.tar"
+        with tarfile.open(p, "w") as tf:
+            for seq, n in seqs.items():
+                for k in range(n):
+                    img = np.full((224, 224, 3), (k * 7) % 255, np.uint8)
+                    data = cv2.imencode(".png", img)[1].tobytes()
+                    ti = tarfile.TarInfo(f"./{vid}/{cls}/{seq}/{100 + 5 * k}.png")
+                    ti.size = len(data)
+                    tf.addfile(ti, io.BytesIO(data))
+        return p
+
+    def test_listing_parsed_and_sampling_uniform(self):
+        from ml import wilddeepfake as W
+        listing = {"siblings": [
+            {"rfilename": "deepfake_in_the_wild/fake_train/7.tar.gz", "size": 10, "lfs": {"sha256": "ab", "size": 10}},
+            {"rfilename": "deepfake_in_the_wild/real_test/3.tar.gz", "size": 5},
+            {"rfilename": "README.md", "size": 1}]}
+        files = W.parse_listing(listing)
+        self.assertEqual([(f["folder"], f["label"], f["official_split"]) for f in files],
+                         [("fake_train", 1, "train"), ("real_test", 0, "test")])
+        self.assertEqual(W.sample_indices(100, 16)[0], 0)
+        self.assertEqual(W.sample_indices(100, 16)[-1], 99)
+        self.assertEqual(W.sample_indices(5, 16), [0, 1, 2, 3, 4])
+
+    def test_process_tar_writes_strips_and_pads_short_sequences(self):
+        from ml import wilddeepfake as W
+        from ml.faces import load_strip
+        cfg = W.cache_config()
+        with tempfile.TemporaryDirectory() as d:
+            tar = self._tar(d, "12", "fake", {"0": 40, "1": 6})
+            entry = {"path": "deepfake_in_the_wild/fake_train/12.tar.gz", "folder": "fake_train", "archive_id": "12",
+                     "label": 1, "official_split": "train"}
+            rows = W.process_tar(tar, entry, Path(d), cfg)
+            self.assertEqual(len(rows), 2)
+            by_len = {r["frames"]: r for r in rows}
+            self.assertEqual(by_len[40]["mask"], "1" * 16)
+            self.assertEqual(by_len[6]["mask"], "1" * 6 + "0" * 10)
+            self.assertTrue(all(r["group"] == "wdf-train-12" for r in rows))
+            self.assertEqual(load_strip(Path(d) / f"{rows[0]['uid']}.jpg").shape, (16, 224, 224, 3))
+            wrong = dict(entry, label=0, folder="real_train")
+            with self.assertRaises(ValueError):                 # class folder must agree with the archive's split
+                W.process_tar(tar, wrong, Path(d), cfg)
+
+    def test_val_is_grouped_and_carved_from_official_train(self):
+        from ml import wilddeepfake as W
+        rows = []
+        for split, n in (("train", 40), ("test", 10)):
+            for a in range(n):
+                for s in range(3):                              # 3 sequences per source video
+                    rows.append({"video_path": f"{split}/{a}/{s}", "label": a % 2, "group": f"wdf-{split}-{a}",
+                                 "method": "", "official_split": split, "frames": 50})
+        recs = W.make_splits(rows, 0.15, 42)
+        self.assertEqual({r.split for r in recs if r.group.startswith("wdf-test")}, {"test"})
+        self.assertIn("val", {r.split for r in recs})
+        self.assertEqual(D.check_leakage(recs), [])

@@ -1,0 +1,11 @@
+{"name": "wdf_main",
+ "description": "WildDeepfake (official test split, val = grouped 15% of official train). Approach A, the reproduced Phase-1 baseline (ResNeXt50 + LSTM), Approach B (B0 + GRU) and the PRE-REGISTERED Approach C main model (gated tri-stream, md 0.2, aux 0.3). The deployed checkpoint is the C run's seed with the best VALIDATION AUC. Test is evaluated once per configuration after training; no choice depends on it. Cross-dataset evaluation needs FF++/Celeb-DF (blocked).",
+ "vars": {"DATA": "."},
+ "defaults": {"--epochs": 40, "--seeds": 3, "--patience": 8, "--cost": true},
+ "runs": [
+   {"--feats": "${DATA}/feats/wilddeepfake_resnext50_32x4d", "--head": "lstm", "--tag": "_phase1_baseline"},
+   {"--feats": "${DATA}/feats/wilddeepfake_efficientnet_b0", "--head": "frame_prob"},
+   {"--feats": "${DATA}/feats/wilddeepfake_efficientnet_b0", "--head": "frame_logit"},
+   {"--feats": "${DATA}/feats/wilddeepfake_efficientnet_b0", "--head": "gru"},
+   {"--feats": "${DATA}/feats/wilddeepfake_efficientnet_b0", "--head": "fusion", "--fusion": "gated"}
+ ]}

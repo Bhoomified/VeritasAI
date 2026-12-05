@@ -1,0 +1,11 @@
+{"name": "wdf_ablations",
+ "description": "Approach C ablations on WildDeepfake (3 seeds each). Reported as analysis only: the deployed configuration was fixed in advance (wdf_main), so no ablation result selects the model.",
+ "vars": {"DATA": ".", "BB": "efficientnet_b0"},
+ "defaults": {"--feats": "${DATA}/feats/wilddeepfake_${BB}", "--epochs": 40, "--seeds": 3, "--head": "fusion"},
+ "runs": [
+   {"--streams": "a"}, {"--streams": "m"}, {"--streams": "f"},
+   {"--streams": "am"}, {"--streams": "af"}, {"--streams": "mf"},
+   {"--fusion": "concat"}, {"--fusion": "equal"}, {"--fusion": "learned"},
+   {"--mod-drop": 0.0, "--tag": "_nomoddrop"}, {"--aux-w": 0.0, "--tag": "_noaux"},
+   {"--frames": 8}, {"--calibration": "temperature", "--tag": "_tempscale"}
+ ]}
