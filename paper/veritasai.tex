@@ -1,0 +1,404 @@
+% VeritasAI -- IEEE conference draft. Compile: pdflatex veritasai && pdflatex veritasai
+% DRAFT 2026-12-05: every number is measured. Detection results: WildDeepfake (in-domain).
+% FF++ / Celeb-DF (cross-dataset) pending access. Numbers come ONLY from results/ (see ml.report).
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{url}
+\newcommand{\pending}{\textcolor{gray}{--}}
+
+\begin{document}
+
+\title{VeritasAI: A Compute-Accounted, Calibrated Tri-Stream Detector for Deepfake Videos on One Shared Lightweight Encoder}
+
+\author{\IEEEauthorblockN{Bhoomi Bankapur, Sneha Shettar, Soumya Patil, Subham Mishra}
+\IEEEauthorblockA{$\langle$DEPARTMENT$\rangle$, $\langle$INSTITUTION$\rangle$, $\langle$CITY, COUNTRY$\rangle$\\
+Guide: Amit Kachavimath \quad $\langle$CONTACT E-MAIL$\rangle$}}
+
+\maketitle
+
+\begin{abstract}
+Multi-evidence deepfake video detectors combine appearance, motion and structural cues, but often pay
+for each cue with a separate deep encoder and an optical-flow network. We present VeritasAI, a detector
+that derives three evidence streams from \emph{one} shared ImageNet-pretrained EfficientNet-B0:
+per-frame appearance features, temporal differences of those same features, and an azimuthally averaged
+FFT log-spectrum of each tracked face crop. A gated fusion head, trained with modality dropout and
+auxiliary per-stream losses, produces a single score. A validation-fitted Platt calibrator, decision
+threshold and abstention band map that score to one of seven reported result states. On a 4-thread
+CPU, the full detector has 4.61\,M parameters and needs 6.16\,GMACs per 16-frame video, against
+29.28\,M and 67.65\,GMACs for a ResNeXt50-BiLSTM baseline (11.0$\times$ fewer multiply-accumulates).
+Its mean network latency is 212\,ms against 734\,ms (3.45$\times$, mean of three repeated runs). The
+frequency stream adds 19.5\,ms per video. On the in-the-wild WildDeepfake benchmark (official test
+split, three seeds), every EfficientNet-B0 head clearly outperformed the reproduced ResNeXt50-LSTM
+baseline (test ROC-AUC 0.79--0.81 against 0.72). The tri-stream fusion, however, did not improve on simple
+averaging of per-frame probabilities (0.789$\pm$0.015 against 0.806$\pm$0.001 after cross-validated
+selection). The frequency stream alone was close to chance, and at a 10\,\% target selective risk the
+deployed model abstains on most test videos. On FaceForensics++ c23 with frozen features all models were weak
+(test AUC 0.61--0.70), and the lightest backbones did best. Transfer to the 518 Celeb-DF~v2 test videos depended
+on the training set. FF++-trained B0 and ResNeXt50 models were close to chance (0.51--0.60). WildDeepfake-trained
+temporal models transferred clearly better than frame averaging (tri-stream 0.741 against 0.654; paired difference
+$+0.086$, 95\,\% CI 0.042--0.131). Static INT8 quantisation and an optical-flow stream were measured and rejected.
+\end{abstract}
+
+\begin{IEEEkeywords}
+deepfake detection, video forensics, efficient neural networks, multi-stream fusion, calibration, selective classification
+\end{IEEEkeywords}
+
+\section{Introduction}
+Face swapping and facial reenactment are now accessible enough that detectors must be cheap and
+trustworthy, not only accurate~\cite{ffpp,celebdf}. Multi-evidence video detectors report strong
+in-dataset accuracy. The closest surveyed work, Fuzzy-DFD~\cite{s8}, fuses RGB, optical-flow and edge
+evidence with a fuzzy inference system (99\,\% on FaceForensics++ and 93\,\% on Celeb-DF~v2, as stated in
+its abstract), using three separate ResNet-50 encoders and a SEA-RAFT flow network. A survey of eleven
+recent papers~\cite{s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11} reveals four gaps: (G1) compute is rarely
+reported for multi-evidence video detectors; (G2) identity-safe, cross-dataset protocols are uncommon;
+(G3) stream contributions are seldom validated; (G4) none of the surveyed abstracts address calibration
+or abstention.
+
+We test the \emph{hypothesis} that a tri-stream detector whose streams all come from one shared
+lightweight frozen encoder can be competitive with heavier spatio-temporal detectors, and generalise
+better across datasets, at a fraction of their compute. Contributions: (i) a tri-stream design in which
+motion and frequency evidence cost one feature subtraction and one FFT per frame, with four fusion
+variants in one code path; (ii) a compute account (parameters, GMACs, latency dispersion over repeated
+runs, preprocessing, ONNX Runtime and INT8) against the project's Phase-1 ResNeXt50-BiLSTM;
+(iii) a pre-registered leakage-safe protocol; (iv) a deployed application that outputs calibrated,
+abstaining decisions; (v) an in-the-wild evaluation on WildDeepfake~\cite{wdf} with ablations, a
+disclosed post-hoc revision of the selection protocol and a negative result for the fusion design.
+We do not claim state-of-the-art accuracy.
+
+\section{Related Work}
+\textbf{Benchmarks.} FaceForensics++~\cite{ffpp} manipulates 1{,}000 YouTube sources with four methods
+at three compression levels and has official pair splits. Celeb-DF~v2~\cite{celebdf} provides
+higher-quality swaps and an official 518-video test list. DFDC~\cite{dfdc} is a large, diverse corpus. WildDeepfake~\cite{wdf} collects 707
+internet videos (7,314 face sequences) with an official split by source video; its authors describe it
+as more challenging than laboratory-generated benchmarks.
+\textbf{Spatio-temporal detectors.} CNN-RNN pipelines~\cite{guera} aggregate frame features with LSTMs,
+as did our Phase-1 ResNeXt50~\cite{resnext} baseline. Attention-based~\cite{mat} and lip-motion~\cite{lips}
+models improve generalisation at higher cost. In the survey, S8 and S11~\cite{s8,s11} fuse several
+evidence types.
+\textbf{Frequency evidence.} Up-sampling leaves spectral traces~\cite{durall}, which frequency features
+exploit for GAN images~\cite{frank} and face forgeries~\cite{f3net}.
+\textbf{Efficient backbones.} EfficientNet~\cite{effnet}, MobileNetV3~\cite{mbv3} and
+ShuffleNetV2~\cite{shufflenet} trade accuracy for compute. ShuffleNetV2 warns that FLOPs are only an
+indirect proxy for latency.
+\textbf{Balanced multi-stream learning.} Modality laziness~\cite{s10} and imbalance~\cite{ogm} are
+countered by auxiliary losses~\cite{mtl} and modality dropout.
+\textbf{Reliability.} Networks are often miscalibrated~\cite{guo}. Platt scaling~\cite{platt} and
+selective classification~\cite{geifman} give calibrated probabilities and principled abstention.
+
+\section{Method}
+\subsection{Face track}
+Sixteen frames are sampled uniformly. YuNet~\cite{yunet} (pinned model; Haar fallback, recorded) detects
+faces at 480\,px width. The most prominent face is associated by IoU, re-acquired after three misses,
+EMA-smoothed, expanded by a 1.3 margin and resized to $224\times224$. Frames without a usable face
+(score $<0.6$ or side $<40$\,px) receive mask $m_t=0$ and are ignored by every temporal encoder. Real and
+fake crops pass through the same JPEG ($q=95$) round trip in training and inference.
+
+\subsection{Shared encoder and streams}
+A frozen ImageNet EfficientNet-B0 maps each crop to $f_t\in\mathbb{R}^{1280}$. The three streams are:
+appearance $(f_1,\dots,f_T)$; temporal differences $d_t=f_t-f_{t-1}$ ($d_1=0$, and $d_t=0$ unless
+$m_t m_{t-1}=1$), a cue for temporal incoherence that is not optical flow; and frequency, the
+log-magnitude 2-D FFT of the mean-centred grey crop averaged in 64 radial bins and z-normalised per
+frame (four band descriptors optional).
+
+\subsection{Fusion head}
+Masked bidirectional GRUs (64 units per direction) encode the appearance and difference sequences, and a
+masked TCN (64 channels) encodes the frequency sequence. Each encoding is projected to
+$z_s\in\mathbb{R}^{128}$, $s\in\{a,m,f\}$, and fused as $h=\sum_s w_s z_s$. In the \emph{gated} variant
+(the default), $w=\mathrm{softmax}(g([z_a;z_m;z_f]))$ per video. The \emph{learned} variant uses
+$w=\mathrm{softmax}(\theta)$, \emph{equal} uses $w_s=1/3$, and \emph{concat} uses $h=[z_a;z_m;z_f]$.
+Modality dropout hides one random stream for 20\,\% of training samples. Auxiliary heads on each $z_s$
+give
+\begin{equation}
+\mathcal{L}=\mathrm{BCE}(\hat y,y)+0.3\textstyle\sum_s\mathrm{BCE}(\hat y_s,y).
+\end{equation}
+Gate weights are reported as the model's weighting of the streams, not as causal explanation.
+
+\subsection{Calibration and decision}
+On validation only: Platt scaling $p=\sigma(az+b)$, a Youden threshold $t$, and the smallest band $b$
+with selective risk $\le 10\,\%$. At inference, a face ratio below 0.5 gives \emph{Insufficient Facial
+Evidence}, $|p-t|<b$ gives \emph{Inconclusive}, and otherwise the result is \emph{Likely Manipulated}
+($p\ge t$) or \emph{Likely Authentic}. Three further states (\emph{Unsupported Video}, \emph{Model
+Unavailable}, \emph{Analysis Failed}) never carry a score.
+
+\section{Experimental Protocol}
+\textbf{Data used.} DFDC could not be obtained. WildDeepfake~\cite{wdf} has 7,314 face sequences (3,805 real, 3,509 fake) from 707 internet
+videos, with an official train/test split by source video and author-provided $224\times224$ crops.
+One sequence is one sample (16 uniformly sampled frames, JPEG q95 round trip). Validation is a 15\,\%
+slice of the official training split grouped by source video (5,520/988/806 sequences from
+507/85/115 videos). Archives were checked against their published SHA-256. YuNet boxes cover 0.97 of the
+crop side, so the deployed pipeline re-crops uploads with YuNet at margin 1.0.
+FaceForensics++ c23~\cite{ffpp} (original + four methods, 5,000 videos, official script) uses the official pair
+split with 1:1 method-stratified capping: 1,440/280/280 videos from 360/70/70 identity groups, with no
+duplicates, corrupt files or leaks. Celeb-DF~v2~\cite{celebdf} contributes only its 518 official test videos
+and is never used for a choice. Faces: YuNet, 16 frames, margin 1.3 (1.0 for WildDeepfake models). The FF++ runs use
+configurations committed before the data were obtained. Union-find over identities and hashes groups all splits.
+\textbf{Approaches.} (A) frame-level on frozen features; (B) temporal heads \{mean, max, LSTM, GRU, TCN,
+attention\} over six backbones; (C) tri-stream with fusion and stream ablations; (D) fine-tuning of the
+last 2--3 backbone stages.
+\textbf{Training.} AdamW (lr $2\cdot10^{-3}$, wd $10^{-2}$), one-cycle schedule, batch 64, at most 40
+epochs, early stopping on validation AUC (patience 8), gradient clipping 1.0, class-weighted BCE,
+15\,\% frame dropout and 5\,\% feature noise; seeds 42--44. The deployed seed has the best validation AUC.
+\textbf{Revised selection (post hoc).} After the first WildDeepfake test evaluation, one pre-registered
+revision was run and is reported alongside the original. Epochs, hidden size and weight decay are
+chosen by grouped 5-fold cross-validation on the training split, with fixed epoch counts and the
+cheapest candidate within 0.005 of the best. Each approach is retrained on the full training split, the
+deployed seed (42) is fixed in advance, validation only calibrates, and test is evaluated once.
+\textbf{Metrics.} ROC-AUC with a 95\,\% video-level bootstrap CI, PR-AUC, EER, threshold metrics, ECE
+(15 bins), Brier score, and coverage and selective risk, as mean$\pm$std over seeds.
+\textbf{Selection.} Among configurations within 0.01 validation AUC (revised: mean CV AUC) of the best,
+the fastest on CPU is deployed. Test and cross-dataset sets are evaluated once.
+\textbf{Compute.} One $16\times3\times224\times224$ video on a Xeon @\,2.30\,GHz, 4 threads (PyTorch 2.15,
+ONNX Runtime 1.29). GMACs are FlopCounter FLOPs/2. Each suite has 3 warm-up and 20--40 timed runs, and
+the whole suite is repeated three times.
+
+\section{Results}
+\subsection{Computational cost}
+\begin{table}[t]
+\centering\footnotesize
+\caption{Backbone cost per 16-frame video (CPU, batch 1). Latency: mean (range) over three repeated runs.}
+\label{tab:backbones}
+\begin{tabular}{lrrr}
+\toprule
+Backbone & Params (M) & GMACs & Latency (ms)\\
+\midrule
+MobileNetV3-S & 0.93 & 0.88 & 35.1 (30.2--38.1)\\
+ShuffleNetV2 & 1.25 & 2.30 & 49.8 (44.7--56.7)\\
+MobileNetV3-L & 2.97 & 3.43 & 108.1 (100.4--120.2)\\
+\textbf{EfficientNet-B0} & \textbf{4.01} & \textbf{6.15} & 202.6 (172.6--222.7)\\
+EfficientNet-B4 & 17.55 & 24.03 & 559.7 (530.0--584.1)\\
+ResNeXt50-32$\times$4d & 22.98 & 67.65 & 563.0 (466.5--643.1)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Complete detectors (CPU, batch 1, mean (range) of three runs).}
+\label{tab:detectors}
+\begin{tabular}{lrrr}
+\toprule
+Detector & Params (M) & GMACs & Latency (ms)\\
+\midrule
+ResNeXt50 + BiLSTM (Phase 1) & 29.28 & 67.65 & 733.9 (725.7--741.7)\\
+B0 + BiGRU (B) & 4.25 & 6.16 & 217.7 (209.0--233.9)\\
+\textbf{B0 tri-stream, gated (C)} & \textbf{4.61} & \textbf{6.16} & \textbf{212.5 (209.1--216.2)}\\
+MBV3-L tri-stream (C) & 3.49 & 3.43 & 109.1 (100.5--114.6)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{generated/latency_backbones.png}
+\caption{Backbone CPU latency per 16-frame video (first run, BENCH-001). Highlighted: the shared encoder of the proposed detector.}
+\label{fig:latency}
+\end{figure}
+
+Tables~\ref{tab:backbones} and~\ref{tab:detectors} and Fig.~\ref{fig:latency} summarise the cost
+measurements. The tri-stream head adds 0.60\,M parameters and under 0.01\,GMACs. Against the Phase-1
+architecture, the proposed detector has 6.4$\times$ fewer parameters, 11.0$\times$ fewer MACs and
+3.45$\times$ lower latency (per-run ratios 3.36, 3.51, 3.49). The latency gain is far smaller than the MAC
+reduction: depthwise convolutions are memory-bound on CPU, and EfficientNet-B4 is \emph{slower} than
+ResNeXt50 despite 2.8$\times$ fewer MACs, which agrees with~\cite{shufflenet}. Single backbone run
+means varied by up to 31\,\% on this shared VM, while the rankings were stable.
+
+\textbf{Preprocessing.} Per video: JPEG round trip $16.6\pm0.3$\,ms; frequency profile $19.5\pm1.8$\,ms
+($23.4\pm0.7$\,ms with descriptors); decoding plus YuNet on a $640\times360$ synthetic video without faces,
+$193.4\pm23.3$\,ms. The frequency stream costs about 10\,\% of the network latency, after a
+single-precision FFT halved our first implementation. Decoding and detection cost as much as the
+network, so end-to-end latency will be reported separately on real face videos.
+
+\textbf{Runtimes.} ONNX Runtime fp32 took $60.4\pm7.1$\,ms against $132.1\pm16.7$\,ms for PyTorch eager
+in the same session (maximum logit difference $3.7\cdot10^{-9}$). Dynamic INT8 reduced size from 18.4 to
+5.4\,MB but was 7$\times$ slower (950\,ms), a negative result.
+
+\textbf{Static INT8 and optical flow.} Static INT8 quantisation of the trained backbone (calibrated on
+validation frames) was 13\,\% faster (45.3 vs 52.3\,ms) but its test AUC fell from 0.808 to 0.484. The best
+validation variant (percentile calibration, convolutions only) kept 0.659 but was 2.6$\times$ slower. An optical-flow stream costs
+4.2--115\,ms per 16 pairs (OpenCV DIS/Farneb\"ack) or 581--1,024\,ms and 52.7--140.6\,GMACs (RAFT-small) before
+any encoder, against 0.01\,ms for feature differences.
+
+\subsection{Detection performance on WildDeepfake}
+\begin{table}[t]
+\centering\footnotesize
+\caption{WildDeepfake official test split (806 sequences), mean$\pm$std over seeds 42--44. Orig.: early
+stopping and seed choice on validation. CV: grouped 5-fold CV on the training split. Cov.: share of test
+videos outside the inconclusive band (deployed seed).}
+\label{tab:acc}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{llrrrrr}
+\toprule
+App. & Backbone / head (protocol) & Sel. AUC & Test AUC & EER & ECE & Cov.\\
+\midrule
+B & ResNeXt50 / LSTM (orig.) & 0.805 & 0.717$\pm$0.015 & 0.342 & 0.083 & 25.8\,\%\\
+A & B0 / frame prob. (orig.) & 0.807 & 0.806$\pm$0.007 & 0.267 & 0.123 & 9.6\,\%\\
+B & B0 / GRU (orig.) & 0.836 & 0.769$\pm$0.031 & 0.297 & 0.132 & 16.1\,\%\\
+C & B0 / tri-stream (orig.) & 0.842 & 0.776$\pm$0.004 & 0.290 & 0.117 & 39.6\,\%\\
+A & B0 / frame prob. (CV, deployed) & 0.791 & \textbf{0.806$\pm$0.001} & 0.266 & 0.122 & 7.6\,\%\\
+B & B0 / GRU (CV) & 0.786 & 0.792$\pm$0.005 & 0.276 & 0.098 & 20.5\,\%\\
+C & B0 / tri-stream (CV) & 0.790 & 0.789$\pm$0.015 & 0.278 & 0.113 & 21.1\,\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[t]
+\centering\footnotesize
+\caption{Tri-stream ablations on WildDeepfake (original protocol, analysis only), test AUC.}
+\label{tab:abl}
+\begin{tabular}{lr@{\qquad}lr}
+\toprule
+Streams & AUC & Variant & AUC\\
+\midrule
+a & 0.770 & gated (pre-reg.) & 0.776\\
+m & 0.724 & concat & 0.792\\
+f & 0.572 & equal & 0.800\\
+a+m & 0.793 & learned & 0.794\\
+a+f & 0.780 & no modality dropout & 0.752\\
+m+f & 0.777 & no auxiliary loss & 0.774\\
+a+m+f & 0.776 & 8 frames & 0.765\\
+\bottomrule
+\end{tabular}
+\end{table}
+Deployed-seed test AUC with 95\,\% bootstrap CI: A 0.808 [0.779, 0.837], B 0.798 [0.762, 0.827], C 0.769
+[0.733, 0.800]. With the band fitted for 10\,\% validation selective risk, A, B and C decide 7.6, 20.5 and
+21.1\,\% of test videos (selective risk 8.2, 10.9 and 15.9\,\%). CV AUCs lie within 0.01 (A 0.791, C 0.790,
+B 0.786), so the rule chooses by latency. In an interleaved benchmark of the trained checkpoints the
+network latencies were A 181, B 185, C 189 and baseline 587\,ms. The A--B--C differences are within
+run-to-run noise but follow from construction, and A is deployed.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Robustness of the deployed model (cv-A, seed 42) on the WildDeepfake test split. Perturbations are
+applied identically to both classes; calibration and threshold are frozen.}
+\label{tab:rob}
+\begin{tabular}{llrr}
+\toprule
+Perturbation & Level & Test AUC & ECE\\
+\midrule
+none & -- & 0.807 & 0.121\\
+JPEG quality & 70 / 50 / 30 & 0.795 / 0.782 / 0.765 & 0.123 / 0.139 / 0.156\\
+blur $\sigma$ & 1 / 2 & 0.786 / 0.740 & 0.147 / 0.188\\
+downscale & 2$\times$ / 4$\times$ & 0.785 / 0.752 & 0.140 / 0.173\\
+brightness & $-40$ / $+40$ & 0.800 / 0.796 & 0.132 / 0.112\\
+dropped frames & 25 / 50\,\% & 0.803 / 0.798 & 0.123 / 0.126\\
+\bottomrule
+\end{tabular}
+\end{table}
+Accuracy degrades gradually; blur and 4$\times$ downscaling hurt most, and calibration degrades with them.
+
+\subsection{FaceForensics++ c23 and cross-dataset transfer}
+\begin{table}[t]
+\centering\footnotesize
+\caption{FF++ c23 (frozen features, 3 seeds; selection and calibration on FF++ val, 280 videos) and
+Celeb-DF~v2 (518 official test videos), test ROC-AUC. Lower block: WildDeepfake-trained checkpoints (seed 42).}
+\label{tab:ffpp}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}
+\toprule
+Model (training set) & GMACs & Val & Test & Celeb-DF\\
+\midrule
+ResNeXt50 + LSTM (FF++) & 67.65 & 0.621 & 0.627 & 0.602\\
+B0 frame mean, A (FF++) & 6.15 & 0.651 & 0.658 & 0.567\\
+B0 tri-stream, C (FF++) & 6.16 & 0.717 & 0.669 & 0.566\\
+ShuffleNetV2 + mean (FF++) & 2.30 & 0.741 & \textbf{0.700} & 0.642\\
+MobileNetV3-S + attn (FF++) & 0.88 & 0.741 & 0.642 & \textbf{0.717}\\
+\midrule
+ResNeXt50 + LSTM (WDF) & 67.65 & -- & 0.721 & 0.617\\
+B0 frame mean, A (WDF, deployed) & 6.15 & -- & 0.808 & 0.654\\
+B0 GRU, B (WDF) & 6.16 & -- & 0.798 & 0.723\\
+B0 tri-stream, C (WDF) & 6.16 & -- & 0.769 & \textbf{0.741}\\
+\bottomrule
+\end{tabular}
+\end{table}
+Per method (FF++ test, B0 tri-stream): Deepfakes 0.75, Face2Face 0.63, FaceSwap 0.70, NeuralTextures 0.60. FF++
+ablations (test AUC): appearance 0.681, motion 0.650, frequency 0.521, m+f 0.689, all three 0.669; no auxiliary
+loss 0.638; 5/8 frames 0.591/0.588. In the 30-run backbone grid the cheapest backbones had the best validation AUC
+(ShuffleNetV2, MobileNetV3-S up to 0.741; ResNeXt50 at most 0.651). For WildDeepfake models, a paired bootstrap on Celeb-DF gives
+C$-$A $=+0.086$ [0.042, 0.131] and C$-$B $=+0.018$ [$-0.006$, 0.043]: the in-domain ranking reverses.
+
+\section{Discussion}
+\textbf{RQ1.} Frozen B0 features with any head beat frozen ResNeXt50 features with an LSTM by 7--9 AUC
+points at 11$\times$ fewer MACs (both frozen; not a comparison with fine-tuned state of the art).
+\textbf{RQ2.} Under single-split selection the GRU and tri-stream heads overfit (training loss
+0.03--0.30 while validation loss rose), and a validation lead that was not significant under a grouped
+bootstrap became a test deficit. CV selection chose 5 epochs, stabilised the GRU (seed std 0.031$\rightarrow$0.005)
+and narrowed the gap to frame averaging without reversing it.
+\textbf{RQ3.} Motion carries signal (0.724 alone; a+m 0.793 vs a 0.770). Frequency alone is near chance on
+re-compressed internet video (0.572), and the gate weights appearance most (0.73/0.16/0.12). Gated fusion
+was the weakest variant, modality dropout mattered, and no variant exceeded frame averaging.
+\textbf{RQ5.} Platt scaling gives ECE 0.10--0.12. At about 0.8 AUC a 10\,\% selective-risk target forces
+wide bands, so the deployed model abstains on 92\,\% of test videos, and the band transfers only
+approximately (8--16\,\% selective risk on test).
+On FF++, frozen features keep every model weak (0.61--0.70); the tri-stream head is 1 point above frame
+averaging, and frequency alone is at chance again. A post-hoc Choquet fuzzy fusion of the stream scores gained on
+validation but not on test.
+\textbf{RQ4.} Generalisation depends on the training data. WildDeepfake-trained temporal models transfer to
+Celeb-DF much better than frame averaging (tri-stream 0.741 vs 0.654), supporting the hypothesis for
+in-the-wild training data (one seed per model). FF++-trained frozen B0/ResNeXt models are near chance (0.55--0.60).
+\textbf{Pending.} RQ6 (fine-tuning) needs a GPU.
+
+\section{Limitations and Ethics}
+The detector is video-level and does not localise manipulations. Attention weights are not
+localisation. Only the most prominent face is analysed. Latency was measured on one shared virtual CPU.
+WildDeepfake provides author-cropped sequences rather than full videos, so uploads see a slightly
+different crop distribution. Its validation split is small (85 source videos), and the CV revision was
+decided after seeing test results; it is disclosed and reported alongside the original protocol. FF++
+validation over-estimated test AUC by 3--7 points for fusion heads, all FF++/Celeb-DF results use frozen
+features, and the WildDeepfake$\rightarrow$Celeb-DF comparison uses one seed per model.
+Datasets are used under research licences and are not redistributed. A consented synthetic test set is
+planned under a protocol that forbids impersonating non-consenting people. The deployed application
+keeps uploads private, presents results as statistical evidence rather than proof, and refuses to
+decide without a validated, calibrated checkpoint.
+
+\section{Conclusion}
+VeritasAI takes appearance, temporal-difference and frequency evidence from one shared EfficientNet-B0.
+It needs 11.0$\times$ fewer MACs and runs 3.45$\times$ faster on CPU than a ResNeXt50-BiLSTM baseline. On
+WildDeepfake it also outperformed that baseline architecture (test AUC $\approx$0.79 vs 0.72). The extra
+streams did not pay off, however: averaging frame probabilities on the same encoder was at least as
+accurate (0.806) and is deployed, and frequency evidence was near chance on re-compressed internet
+video. The efficiency part of the hypothesis is supported in-domain and the multi-stream part is not. The
+generalisation part found mixed support. Trained in the wild, temporal and tri-stream models transferred to
+Celeb-DF~v2 far better than frame averaging (0.741 vs 0.654). Trained on FF++ with frozen features, models barely transferred.
+
+\section*{Acknowledgment}
+$\langle$ACKNOWLEDGEMENTS$\rangle$
+
+\begin{thebibliography}{99}\footnotesize
+\bibitem{s1} K. Ravikanth and Hyma J, ``A systematic review on methods for detection of deep fake audio, video and image contents using machine learning,'' in \emph{Proc. RASEFT}, 2024, pp. 29--34, doi: 10.1109/RASEFT61414.2024.00015.
+\bibitem{s2} R. Singh, D. K. Sharma, and P. K. Jain, ``Efficient net-based deep learning: A deep-fake image detection,'' in \emph{Proc. CCIS}, 2024, pp. 1--3, doi: 10.1109/CCIS63231.2024.10931956.
+\bibitem{s3} E. F. Ayetiran and \"O. \"Ozg\"obek, ``A review of deep learning techniques for multimodal fake news and harmful languages detection,'' \emph{IEEE Access}, vol. 12, pp. 76133--76153, 2024, doi: 10.1109/ACCESS.2024.3406258.
+\bibitem{s4} D. Li, X. Nie, R. Gong, X. Lin, and H. Yu, ``Multi-branch GAN-based abnormal events detection via context learning in surveillance videos,'' \emph{IEEE Trans. Circuits Syst. Video Technol.}, vol. 34, pp. 3439--3450, 2024, doi: 10.1109/TCSVT.2023.3325451.
+\bibitem{s5} F. Alrowais \emph{et al.}, ``Boosting deep feature fusion-based detection model for fake faces generated by GANs for consumer space environment,'' \emph{IEEE Access}, vol. 12, pp. 147680--147693, 2024, doi: 10.1109/ACCESS.2024.3470128.
+\bibitem{s6} A. Mahar, P. Verma, and A. Singh, ``Development of fake network for detection of deep fake images and videos with advanced computational intelligence,'' in \emph{Proc. CE2CT}, 2025, pp. 626--631, doi: 10.1109/CE2CT64011.2025.10939586.
+\bibitem{s7} V. C. Handaragall and J. S. Metan, ``Comprehensive analysis of deep fake detection techniques for images and videos using deep learning,'' in \emph{Proc. ICICKE}, 2025, pp. 1--5, doi: 10.1109/ICICKE65317.2025.11136286.
+\bibitem{s8} B. Subburaj and R. Ragavendra, ``Deepfake detection using spatio-temporal-structural anomaly learning and fuzzy system-based decision fusion,'' \emph{IEEE Access}, vol. 13, pp. 82747--82758, 2025, doi: 10.1109/ACCESS.2025.3567523.
+\bibitem{s9} F. G. Hussain \emph{et al.}, ``Fake news detection landscape: Datasets, data modalities, AI approaches, their challenges, and future perspectives,'' \emph{IEEE Access}, vol. 13, pp. 54757--54778, 2025, doi: 10.1109/ACCESS.2025.3553909.
+\bibitem{s10} M. Xing, L. He, M. Deng, and R. Lu, ``AMONet: Alternating modality optimization network for multimodal rumor detection,'' \emph{IEEE Trans. Autom. Sci. Eng.}, vol. 23, pp. 11387--11400, 2026, doi: 10.1109/TASE.2026.3700288.
+\bibitem{s11} Ariyabalan S. A. and S. Sudha, ``Multi-modal deep learning framework for fake news, image manipulation and deepfake video detection,'' in \emph{Proc. IEEE ACROSET}, 2026, pp. 1--6, doi: 10.1109/ACROSET70960.2026.11742565.
+\bibitem{ffpp} A. R\"ossler, D. Cozzolino, L. Verdoliva, C. Riess, J. Thies, and M. Nie{\ss}ner, ``FaceForensics++: Learning to detect manipulated facial images,'' in \emph{Proc. ICCV}, 2019, arXiv:1901.08971.
+\bibitem{celebdf} Y. Li, X. Yang, P. Sun, H. Qi, and S. Lyu, ``Celeb-DF: A large-scale challenging dataset for DeepFake forensics,'' in \emph{Proc. CVPR}, 2020, arXiv:1909.12962.
+\bibitem{wdf} B. Zi, M. Chang, J. Chen, X. Ma, and Y.-G. Jiang, ``WildDeepfake: A challenging real-world dataset for deepfake detection,'' in \emph{Proc. 28th ACM Int. Conf. Multimedia}, 2020, pp. 2382--2390, doi: 10.1145/3394171.3413769.
+\bibitem{dfdc} B. Dolhansky \emph{et al.}, ``The DeepFake Detection Challenge (DFDC) dataset,'' arXiv:2006.07397, 2020.
+\bibitem{guera} D. G\"uera and E. J. Delp, ``Deepfake video detection using recurrent neural networks,'' in \emph{Proc. AVSS}, 2018, doi: 10.1109/AVSS.2018.8639163.
+\bibitem{resnext} S. Xie, R. Girshick, P. Doll\'ar, Z. Tu, and K. He, ``Aggregated residual transformations for deep neural networks,'' in \emph{Proc. CVPR}, 2017, arXiv:1611.05431.
+\bibitem{effnet} M. Tan and Q. V. Le, ``EfficientNet: Rethinking model scaling for convolutional neural networks,'' in \emph{Proc. ICML}, 2019, arXiv:1905.11946.
+\bibitem{mbv3} A. Howard \emph{et al.}, ``Searching for MobileNetV3,'' in \emph{Proc. ICCV}, 2019, arXiv:1905.02244.
+\bibitem{shufflenet} N. Ma, X. Zhang, H.-T. Zheng, and J. Sun, ``ShuffleNet V2: Practical guidelines for efficient CNN architecture design,'' in \emph{Proc. ECCV}, 2018, arXiv:1807.11164.
+\bibitem{yunet} W. Wu, H. Peng, and S. Yu, ``YuNet: A tiny millisecond-level face detector,'' \emph{Mach. Intell. Res.}, 2023, doi: 10.1007/s11633-023-1423-y.
+\bibitem{durall} R. Durall, M. Keuper, and J. Keuper, ``Watch your up-convolution: CNN based generative deep neural networks are failing to reproduce spectral distributions,'' in \emph{Proc. CVPR}, 2020, arXiv:2003.01826.
+\bibitem{frank} J. Frank \emph{et al.}, ``Leveraging frequency analysis for deep fake image recognition,'' in \emph{Proc. ICML}, 2020, arXiv:2003.08685.
+\bibitem{f3net} Y. Qian \emph{et al.}, ``Thinking in frequency: Face forgery detection by mining frequency-aware clues,'' in \emph{Proc. ECCV}, 2020, arXiv:2007.09355.
+\bibitem{lips} A. Haliassos \emph{et al.}, ``Lips don't lie: A generalisable and robust approach to face forgery detection,'' in \emph{Proc. CVPR}, 2021, arXiv:2012.07657.
+\bibitem{mat} H. Zhao \emph{et al.}, ``Multi-attentional deepfake detection,'' in \emph{Proc. CVPR}, 2021, arXiv:2103.02406.
+\bibitem{mtl} H. H. Nguyen \emph{et al.}, ``Multi-task learning for detecting and segmenting manipulated facial images and videos,'' in \emph{Proc. BTAS}, 2019, arXiv:1906.06876.
+\bibitem{ogm} X. Peng \emph{et al.}, ``Balanced multimodal learning via on-the-fly gradient modulation,'' in \emph{Proc. CVPR}, 2022, arXiv:2203.15332.
+\bibitem{guo} C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, ``On calibration of modern neural networks,'' in \emph{Proc. ICML}, 2017, arXiv:1706.04599.
+\bibitem{geifman} Y. Geifman and R. El-Yaniv, ``Selective classification for deep neural networks,'' in \emph{Proc. NeurIPS}, 2017, arXiv:1705.08500.
+\bibitem{platt} J. Platt, ``Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods,'' in \emph{Advances in Large Margin Classifiers}. Cambridge, MA, USA: MIT Press, 1999.
+\end{thebibliography}
+
+\end{document}

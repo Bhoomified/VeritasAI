@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main, phase2, "claude/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DJANGO_DEBUG: "False"
+      DJANGO_SECRET_KEY: ci-only-not-secret-${{ github.run_id }}-x7Qp2Lm9
+      DJANGO_SECURE_COOKIES: "False"
+      VERITAS_OFFLINE: "1"
+      ANALYSIS_ASYNC: "False"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install CPU-only PyTorch and dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - name: Cache YuNet face detector
+        uses: actions/cache@v4
+        with:
+          path: ml/weights
+          key: yunet-2023mar-8f2383e4
+      - name: Fetch YuNet (SHA-256 verified by ml.faces.download_yunet)
+        run: python -c "from ml.faces import download_yunet; print(download_yunet())"
+      - name: Django system checks
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+      - name: Test suite
+        run: python manage.py test tests -v 2
+      - name: Guard against committed artefacts
+        run: |
+          ! git ls-files | grep -E '\.(pt|pth|onnx|npz|sqlite3)$|(^|/)\.env$|^media/|^results/runs/'

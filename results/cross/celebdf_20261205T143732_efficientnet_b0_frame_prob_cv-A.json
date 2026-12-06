@@ -1,0 +1,59 @@
+{
+ "experiment": "cross-dataset evaluation of a frozen checkpoint",
+ "utc": "2026-12-05T18:33:08.178633+00:00",
+ "checkpoint": "20261205T143732_efficientnet_b0_frame_prob_cv-A.pt",
+ "trained_on": "feats/wilddeepfake_efficientnet_b0",
+ "eval_set": "celebdf",
+ "npz": "feats/celebdf_m1.0_efficientnet_b0/test.npz",
+ "eval_preprocess": {
+  "preprocess": {
+   "num_frames": 16,
+   "size": 224,
+   "margin": 1.0,
+   "det_width": 480,
+   "det_score": 0.6,
+   "smooth": 0.6,
+   "min_face_px": 40,
+   "jpeg_quality": 95,
+   "detector": "yunet",
+   "version": 2
+  },
+  "digest": "39b0f7623519",
+  "yunet_path": "/home/user/VeritasAI/ml/weights/face_detection_yunet_2023mar.onnx"
+ },
+ "n": 518,
+ "n_fake": 340,
+ "metrics": {
+  "n": 518,
+  "n_real": 178,
+  "n_fake": 340,
+  "threshold": 0.4212124754553959,
+  "accuracy": 0.5791505791505791,
+  "balanced_accuracy": 0.6004461335095836,
+  "precision": 0.7541666666666667,
+  "recall": 0.5323529411764706,
+  "sensitivity": 0.5323529411764706,
+  "specificity": 0.6685393258426966,
+  "fpr": 0.33146067415730335,
+  "fnr": 0.4676470588235294,
+  "f1": 0.6241379310344828,
+  "confusion": {
+   "tn": 119,
+   "fp": 59,
+   "fn": 159,
+   "tp": 181
+  },
+  "roc_auc": 0.6544282881692002,
+  "pr_auc": 0.767592898093858,
+  "eer": 0.39662921348314606,
+  "ece": 0.24044834540131896,
+  "brier": 0.27259128042169756,
+  "roc_auc_ci95": [
+   0.6026347035787426,
+   0.708252662331697
+  ],
+  "coverage": 0.04826254826254826,
+  "selective_risk": 0.08
+ },
+ "protocol": "checkpoint frozen; calibration/threshold/band from its own validation split; evaluated once"
+}

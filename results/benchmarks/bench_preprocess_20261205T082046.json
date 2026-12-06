@@ -1,0 +1,78 @@
+{
+ "env": {
+  "utc": "2026-12-05T08:20:41.893316+00:00",
+  "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "logical_cpus": 4,
+  "torch_threads": 4,
+  "torch": "2.15.0+cu132",
+  "onnxruntime": "1.29.0",
+  "opencv": "5.1.0",
+  "python": "3.13.18"
+ },
+ "config": {
+  "suite": "preprocess",
+  "backbones": [
+   "mobilenet_v3_small",
+   "mobilenet_v3_large",
+   "shufflenet_v2_x1_0",
+   "efficientnet_b0",
+   "efficientnet_b4",
+   "resnext50_32x4d"
+  ],
+  "frames": 16,
+  "size": 224,
+  "threads": 4,
+  "warmup": 3,
+  "repeats": 30,
+  "repeats_pre": 10,
+  "video": "/tmp/claude-0/s/898392411996/scratchpad/pre.mp4",
+  "checkpoint": null,
+  "out": "results/benchmarks"
+ },
+ "preprocess": [
+  {
+   "stage": "jpeg_q95_roundtrip",
+   "frames": 16,
+   "mean_ms": 16.566044266664903,
+   "std_ms": 0.32974072171385815,
+   "p50_ms": 16.456512500099052,
+   "p95_ms": 17.15960464996442,
+   "min_ms": 15.948195999953896,
+   "repeats": 30,
+   "warmup": 3
+  },
+  {
+   "stage": "freq_features_64",
+   "frames": 16,
+   "mean_ms": 19.531327366636713,
+   "std_ms": 1.8041704429221836,
+   "p50_ms": 18.601393499693586,
+   "p95_ms": 22.445603249957458,
+   "min_ms": 17.92368099995656,
+   "repeats": 30,
+   "warmup": 3
+  },
+  {
+   "stage": "freq_features_64+4",
+   "frames": 16,
+   "mean_ms": 23.395818533344936,
+   "std_ms": 0.7255653862859571,
+   "p50_ms": 23.350050500084762,
+   "p95_ms": 24.426427550065455,
+   "min_ms": 22.503031000269402,
+   "repeats": 30,
+   "warmup": 3
+  },
+  {
+   "video": "pre.mp4",
+   "detector": "yunet",
+   "frames": 16,
+   "decode_detect_crop_mean_ms": 193.3762788999502,
+   "decode_detect_crop_std_ms": 23.33462550672738,
+   "jpeg_fft_mean_ms": 32.13667669997449,
+   "face_ratio": 0.0,
+   "repeats": 10
+  }
+ ]
+}

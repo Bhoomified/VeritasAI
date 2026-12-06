@@ -1,0 +1,74 @@
+{
+ "env": {
+  "utc": "2026-12-05T07:44:18.119274+00:00",
+  "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "logical_cpus": 4,
+  "torch_threads": 4,
+  "torch": "2.15.0+cu132",
+  "onnxruntime": "1.29.0",
+  "opencv": "5.1.0",
+  "python": "3.13.18"
+ },
+ "config": {
+  "suite": "onnx",
+  "backbones": [
+   "mobilenet_v3_small",
+   "mobilenet_v3_large",
+   "shufflenet_v2_x1_0",
+   "efficientnet_b0",
+   "efficientnet_b4",
+   "resnext50_32x4d"
+  ],
+  "frames": 16,
+  "size": 224,
+  "threads": 4,
+  "warmup": 3,
+  "repeats": 15,
+  "repeats_pre": 5,
+  "video": null,
+  "checkpoint": null,
+  "out": "results/benchmarks"
+ },
+ "onnx": [
+  {
+   "runtime": "PyTorch eager fp32",
+   "model": "EfficientNet-B0 tri-stream gated fusion (Approach C)",
+   "mean_ms": 140.93717506666508,
+   "std_ms": 24.115957587038018,
+   "p50_ms": 133.68893500000922,
+   "p95_ms": 189.2693468000061,
+   "min_ms": 116.03447999993932,
+   "repeats": 15,
+   "warmup": 3,
+   "max_abs_logit_diff": 0.0,
+   "size_MB": 18.441764
+  },
+  {
+   "runtime": "ONNX Runtime fp32 (ORT_ENABLE_ALL)",
+   "model": "EfficientNet-B0 tri-stream gated fusion (Approach C)",
+   "mean_ms": 63.868061466640334,
+   "std_ms": 6.1656854932087874,
+   "p50_ms": 61.20352400000684,
+   "p95_ms": 75.45622829997001,
+   "min_ms": 56.14858699993874,
+   "repeats": 15,
+   "warmup": 3,
+   "max_abs_logit_diff": 3.725290298461914e-09,
+   "size_MB": 18.359648
+  },
+  {
+   "runtime": "ONNX Runtime dynamic INT8 (weights)",
+   "model": "EfficientNet-B0 tri-stream gated fusion (Approach C)",
+   "mean_ms": 1017.9980237999947,
+   "std_ms": 57.79489600707999,
+   "p50_ms": 1009.2085349999707,
+   "p95_ms": 1122.6110122000364,
+   "min_ms": 933.0296910000015,
+   "repeats": 15,
+   "warmup": 3,
+   "max_abs_logit_diff": 0.0001358427107334137,
+   "size_MB": 5.414899
+  }
+ ]
+}

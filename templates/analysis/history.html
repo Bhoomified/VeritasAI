@@ -1,2 +1,38 @@
-{% extends "base.html" %}{% block title %}History — VeritasAI{% endblock %}{% block content %}<div class="page-head"><div><div class="eyebrow">PRIVATE HISTORY</div><h1>Analysis history</h1></div><a class="button" href="{% url 'analysis:upload' %}">+ Analyze video</a></div>{% if records %}<div class="table">{% for record in records %}<a class="row" href="{% url 'analysis:detail' record.pk %}"><span><strong>{{ record.original_filename }}</strong><small>{{ record.created_at|date:"M j, Y · H:i" }}</small></span><span class="pill {{ record.status }}">{{ record.status }}</span><span>{% if record.prediction %}{{ record.prediction }} · {{ record.confidence|floatformat:1 }}{% else %}—{% endif %}</span></a>{% endfor %}</div>{% else %}<div class="empty card"><h3>No history</h3><p>Completed and failed analyses will be listed here.</p></div>{% endif %}{% endblock %}
+{% extends "base.html" %}
+{% block title %}History{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="eyebrow">Workspace</div><h1>Analysis history</h1>
+  <p>{{ page.paginator.count }} analys{{ page.paginator.count|pluralize:"is,es" }}{% if q or state %} match your filters{% endif %}.</p></div>
+  <a class="btn primary" href="{% url 'analysis:upload' %}"><svg class="icon"><use href="#i-upload"/></svg>Analyse a video</a></div>
 
+<form class="filters" method="get" role="search">
+  <label class="sr-only" for="q">Search</label>
+  <input id="q" type="search" name="q" value="{{ q }}" placeholder="Search file name or model" maxlength="100">
+  <label class="sr-only" for="state">Result</label>
+  <select id="state" name="state" data-autosubmit>
+    <option value="">All results</option>
+    <option value="active"{% if state == "active" %} selected{% endif %}>In progress</option>
+    {% for key, label in states %}<option value="{{ key }}"{% if state == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button class="btn" type="submit"><svg class="icon"><use href="#i-search"/></svg>Search</button>
+  {% if q or state %}<a class="btn ghost" href="{% url 'analysis:history' %}">Clear</a>{% endif %}
+</form>
+
+<section class="card">
+  {% if page.object_list %}
+  <div class="table-wrap"><table>{% include "partials/record_head.html" %}<tbody>
+    {% for record in page.object_list %}{% include "partials/record_row.html" %}{% endfor %}
+  </tbody></table></div>
+  {% if page.has_other_pages %}
+  <nav class="pagination" aria-label="Pagination">
+    {% if page.has_previous %}<a class="btn sm" href="?page={{ page.previous_page_number }}&amp;q={{ q|urlencode }}&amp;state={{ state|urlencode }}">Previous</a>{% endif %}
+    <span class="muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn sm" href="?page={{ page.next_page_number }}&amp;q={{ q|urlencode }}&amp;state={{ state|urlencode }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="empty"><svg class="icon"><use href="#i-history"/></svg>
+    <p>{% if q or state %}No analyses match these filters.{% else %}No analyses yet.{% endif %}</p></div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,132 @@
+{
+ "id": "BENCH-005",
+ "description": "3 independent repeats of the backbones and models suites (same VM, sequential)",
+ "files": [
+  "results/benchmarks/repeats/bench_backbones_20261205T081524.json",
+  "results/benchmarks/repeats/bench_backbones_20261205T081642.json",
+  "results/benchmarks/repeats/bench_backbones_20261205T081758.json",
+  "results/benchmarks/repeats/bench_models_20261205T081558.json",
+  "results/benchmarks/repeats/bench_models_20261205T081717.json",
+  "results/benchmarks/repeats/bench_models_20261205T081832.json"
+ ],
+ "backbones": [
+  {
+   "model": "mobilenet_v3_small",
+   "params_M": 0.927008,
+   "gmacs_per_video": 0.878345216,
+   "mean_of_means_ms": 35.1,
+   "min_mean_ms": 30.2,
+   "max_mean_ms": 38.1,
+   "sd_of_means_ms": 4.3,
+   "max_p95_ms": 45.0
+  },
+  {
+   "model": "mobilenet_v3_large",
+   "params_M": 2.971952,
+   "gmacs_per_video": 3.42529536,
+   "mean_of_means_ms": 108.1,
+   "min_mean_ms": 100.4,
+   "max_mean_ms": 120.2,
+   "sd_of_means_ms": 10.6,
+   "max_p95_ms": 130.8
+  },
+  {
+   "model": "shufflenet_v2_x1_0",
+   "params_M": 1.253604,
+   "gmacs_per_video": 2.302143872,
+   "mean_of_means_ms": 49.8,
+   "min_mean_ms": 44.7,
+   "max_mean_ms": 56.7,
+   "sd_of_means_ms": 6.2,
+   "max_p95_ms": 61.9
+  },
+  {
+   "model": "efficientnet_b0",
+   "params_M": 4.007548,
+   "gmacs_per_video": 6.152556032,
+   "mean_of_means_ms": 202.6,
+   "min_mean_ms": 172.6,
+   "max_mean_ms": 222.7,
+   "sd_of_means_ms": 26.5,
+   "max_p95_ms": 277.2
+  },
+  {
+   "model": "efficientnet_b4",
+   "params_M": 17.548616,
+   "gmacs_per_video": 24.030694912,
+   "mean_of_means_ms": 559.7,
+   "min_mean_ms": 530.0,
+   "max_mean_ms": 584.1,
+   "sd_of_means_ms": 27.5,
+   "max_p95_ms": 643.7
+  },
+  {
+   "model": "resnext50_32x4d",
+   "params_M": 22.979904,
+   "gmacs_per_video": 67.654909952,
+   "mean_of_means_ms": 563.0,
+   "min_mean_ms": 466.5,
+   "max_mean_ms": 643.1,
+   "sd_of_means_ms": 89.5,
+   "max_p95_ms": 690.6
+  }
+ ],
+ "models": [
+  {
+   "model": "ResNeXt50-BiLSTM (Phase-1 baseline)",
+   "params_M": 29.280065,
+   "gmacs_per_video": 67.654910464,
+   "mean_of_means_ms": 733.9,
+   "min_mean_ms": 725.7,
+   "max_mean_ms": 741.7,
+   "sd_of_means_ms": 8.0,
+   "max_p95_ms": 875.7
+  },
+  {
+   "model": "EfficientNet-B0 + GRU (Approach B)",
+   "params_M": 4.24883,
+   "gmacs_per_video": 6.156359296,
+   "mean_of_means_ms": 217.7,
+   "min_mean_ms": 209.0,
+   "max_mean_ms": 233.9,
+   "sd_of_means_ms": 14.0,
+   "max_p95_ms": 303.0
+  },
+  {
+   "model": "EfficientNet-B0 tri-stream gated fusion (Approach C)",
+   "params_M": 4.610441,
+   "gmacs_per_video": 6.160713088,
+   "mean_of_means_ms": 212.5,
+   "min_mean_ms": 209.1,
+   "max_mean_ms": 216.2,
+   "sd_of_means_ms": 3.5,
+   "max_p95_ms": 253.3
+  },
+  {
+   "model": "MobileNetV3-Large tri-stream gated fusion (Approach C, light)",
+   "params_M": 3.491645,
+   "gmacs_per_video": 3.432141696,
+   "mean_of_means_ms": 109.1,
+   "min_mean_ms": 100.5,
+   "max_mean_ms": 114.6,
+   "sd_of_means_ms": 7.5,
+   "max_p95_ms": 130.4
+  }
+ ],
+ "resnext_over_effb0_latency_ratio": {
+  "per_run": [
+   2.7,
+   3.03,
+   2.6
+  ],
+  "mean": 2.78
+ },
+ "baseline_over_tristream_latency_ratio": {
+  "per_run": [
+   3.36,
+   3.51,
+   3.49
+  ],
+  "mean": 3.45
+ }
+}

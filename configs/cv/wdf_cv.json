@@ -1,0 +1,14 @@
+{"name": "wdf_cv",
+ "description": "EXP-WDF-CV (pre-registered 2026-12-05, after the first WildDeepfake test evaluation; disclosed as a post-hoc protocol revision). Selection by 5-fold CV on the training split grouped by source video; candidates train a fixed number of epochs; final model retrained on the full training split, calibrated on validation, test evaluated once. Deployment rule unchanged: among approaches within 0.01 of the best mean CV AUC, the lowest CPU latency.",
+ "k": 5, "fold_seed": 7, "cv_seed": 42, "tie": 0.005, "final_seeds": 3, "cost": true,
+ "approaches": {
+   "A": {"feats": "${DATA}/feats/wilddeepfake_efficientnet_b0",
+         "base": {"--head": "frame_prob"},
+         "grid": {"--epochs": [10, 20, 40], "--wd": [0.01, 0.1]}},
+   "B": {"feats": "${DATA}/feats/wilddeepfake_efficientnet_b0",
+         "base": {"--head": "gru", "--drop": 0.5},
+         "grid": {"--epochs": [5, 10, 20], "--hid": [64, 128], "--wd": [0.01, 0.1]}},
+   "C": {"feats": "${DATA}/feats/wilddeepfake_efficientnet_b0",
+         "base": {"--head": "fusion", "--fusion": "gated", "--drop": 0.5},
+         "grid": {"--epochs": [5, 10, 20], "--hid": [64, 128], "--wd": [0.01, 0.1]}}
+ }}

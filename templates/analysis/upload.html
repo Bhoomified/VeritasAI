@@ -1,1 +1,65 @@
-{% extends "base.html" %}{% block title %}Upload video — VeritasAI{% endblock %}{% block content %}<div class="narrow"><div class="eyebrow">NEW ANALYSIS</div><h1>Upload a video</h1><p class="muted">Supported: MP4, MOV, AVI, MKV and WebM. Maximum {{ max_upload_size_mb }} MB upload size is enforced server-side.</p><form method="post" enctype="multipart/form-data" class="upload-form">{% csrf_token %}<label class="dropzone" for="id_video"><span class="upload-icon">↑</span><strong>Choose a video file</strong><span>or drag and drop it here</span>{{ form.video }}</label>{% if form.video.errors %}<div class="errors">{{ form.video.errors }}</div>{% endif %}<button class="button" type="submit">Begin analysis</button></form><div class="warning">A result is never fabricated. If preprocessing fails or no trained checkpoint is available, you will receive a clear error.</div></div>{% endblock %}
+{% extends "base.html" %}
+{% block title %}New analysis{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="eyebrow">New analysis</div><h1>Upload a video</h1>
+  <p>{{ formats|join:", " }} · up to {{ max_upload_size_mb }} MB · {{ quota }} uploads per hour</p></div></div>
+
+{% if not model.available %}
+<div class="notice warn"><svg class="icon"><use href="#i-cpu-off"/></svg><div><strong>No validated detector is deployed.</strong>
+  You can still upload a video. The server validates the file, but the analysis stops at the first stage with
+  <em>Model Unavailable</em>. No authenticity result is shown without a trained, evaluated checkpoint.</div></div>
+{% endif %}
+
+<div class="grid g-main">
+  <form id="upload-form" class="card" method="post" enctype="multipart/form-data" action="{% url 'analysis:upload' %}"
+        data-max-mb="{{ max_upload_size_mb }}" data-ext="{{ extensions }}" novalidate>
+    {% csrf_token %}
+    {% include "partials/form_errors.html" %}
+    <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-describedby="drop-help">
+      <svg class="icon big" aria-hidden="true"><use href="#i-upload"/></svg>
+      <div><strong>Drop a video here</strong> or click to choose a file</div>
+      <div id="drop-help" class="small muted">The preview below plays locally. Nothing is uploaded until you press Analyse.</div>
+      {{ form.video }}
+    </div>
+    {% if form.video.errors %}<ul class="errorlist">{% for e in form.video.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    <div id="client-errors" class="notice error" role="alert" hidden></div>
+
+    <div id="preview" class="preview">
+      <hr class="divider">
+      <video controls muted playsinline preload="metadata"></video>
+      <dl id="file-meta" class="kv"></dl>
+    </div>
+
+    <hr class="divider">
+    <div id="upload-progress" class="progress" hidden><div id="upload-bar"></div></div>
+    <p id="upload-status" class="small muted" aria-live="polite"></p>
+    <button id="analyse-btn" class="btn primary" type="submit" disabled><svg class="icon"><use href="#i-shield-check"/></svg>Analyse video</button>
+  </form>
+
+  <aside class="stack">
+    <section class="card">
+      <div class="card-head"><h3>What happens next</h3></div>
+      <ol class="stepper">
+        <li><span class="ix">1</span>Server checks size, extension and file signature</li>
+        <li><span class="ix">2</span>16 frames are sampled across the video</li>
+        <li><span class="ix">3</span>The main face is detected and tracked</li>
+        <li><span class="ix">4</span>The detector scores the face track</li>
+        <li><span class="ix">5</span>A calibrated, abstaining decision is reported</li>
+      </ol>
+    </section>
+    <section class="card">
+      <div class="card-head"><h3>For best results</h3></div>
+      <ul class="small muted">
+        <li>One clearly visible, mostly frontal face.</li>
+        <li>At least a few seconds of footage; very short clips give fewer usable frames.</li>
+        <li>Avoid heavily re-compressed or very low-resolution copies where possible.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <div class="card-head"><h3>Privacy</h3><span class="pill"><svg class="icon sm"><use href="#i-lock"/></svg>private</span></div>
+      <p class="small muted">The video is stored privately, never sent to a third party, and can be deleted from the result page
+        at any time. It is deleted automatically after the retention period.</p>
+    </section>
+  </aside>
+</div>
+{% endblock %}

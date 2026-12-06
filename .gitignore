@@ -38,7 +38,14 @@ Thumbs.db
 faces/
 feats/
 report/
-results.csv
+/results.csv
 ml/weights/
 *.onnx
 *.npz
+
+# Phase 2 generated artefacts
+results/runs/
+results/benchmarks/onnx/
+datasets_raw/
+*.part
+results/.results.lock

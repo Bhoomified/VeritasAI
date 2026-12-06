@@ -1,0 +1,76 @@
+{
+ "experiment": "EXP-Q1 static INT8 PTQ of the backbone",
+ "utc": "2026-12-05T17:13:35.155541+00:00",
+ "env": {
+  "utc": "2026-12-05T17:13:35.155701+00:00",
+  "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "logical_cpus": 4,
+  "torch_threads": 4,
+  "torch": "2.15.0+cu132",
+  "onnxruntime": "1.29.0",
+  "opencv": "5.1.0",
+  "python": "3.13.18"
+ },
+ "checkpoint": "20261205T143732_efficientnet_b0_frame_prob_cv-A.pt",
+ "backbone": "efficientnet_b0",
+ "head": "frame_prob",
+ "calibration_index": "wilddeepfake_val.csv",
+ "n_calibration_strips": 64,
+ "calibration_method": "minmax",
+ "op_types": "all",
+ "eval_index": "wilddeepfake_val.csv",
+ "n_eval": 988,
+ "quantization_seconds": 62.6,
+ "size_MB": {
+  "fp32": 16.026689,
+  "int8": 4.915619
+ },
+ "latency_backbone_16_frames_ms": {
+  "fp32": {
+   "mean_of_rounds": 497.2286377833295,
+   "sd_of_rounds": 43.93386805575534,
+   "rounds": [
+    525.1871820499673,
+    531.3015976000315,
+    435.19713369998954
+   ]
+  },
+  "int8": {
+   "mean_of_rounds": 344.51631606669554,
+   "sd_of_rounds": 11.535037338104775,
+   "rounds": [
+    356.2105952500815,
+    348.51897369997005,
+    328.8193792500351
+   ]
+  }
+ },
+ "metrics": {
+  "fp32": {
+   "auc": 0.8020559633216144,
+   "auc_ci95": [
+    0.7760066165651743,
+    0.8288852278688413
+   ],
+   "coverage": 0.12753036437246965,
+   "selective_risk": 0.1746031746031746
+  },
+  "int8": {
+   "auc": 0.5183042414523326,
+   "auc_ci95": [
+    0.4823405934660874,
+    0.5549778828921372
+   ],
+   "coverage": 0.20040485829959515,
+   "selective_risk": 0.5050505050505051
+  }
+ },
+ "abs_logit_diff": {
+  "mean": 1.7899408081348709,
+  "p95": 4.701993642747401,
+  "max": 8.034177541732788
+ },
+ "decision_agreement": 0.7348178137651822,
+ "note": "threshold/band/calibration are the checkpoint's validation-fitted values; head runs in PyTorch fp32"
+}

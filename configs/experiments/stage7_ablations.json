@@ -1,0 +1,12 @@
+{"name": "stage7_ablations",
+ "description": "Stream, fusion, balancing and frame-count ablations for Approach C (3 seeds each).",
+ "vars": {"DATA": "/kaggle/working", "BB": "efficientnet_b0"},
+ "defaults": {"--feats": "${DATA}/feats/ffpp_${BB}", "--cross": ["${DATA}/feats/celebdf_${BB}/test.npz"], "--epochs": 40, "--seeds": 3, "--head": "fusion"},
+ "runs": [
+   {"--streams": "a"}, {"--streams": "m"}, {"--streams": "f"},
+   {"--streams": "am"}, {"--streams": "af"}, {"--streams": "mf"}, {"--streams": "amf"},
+   {"--fusion": "concat"}, {"--fusion": "equal"}, {"--fusion": "learned"},
+   {"--mod-drop": 0.0, "--tag": "_nomoddrop"}, {"--aux-w": 0.0, "--tag": "_noaux"},
+   {"--frames": 5}, {"--frames": 8}, {"--frames": 10},
+   {"--calibration": "temperature", "--tag": "_tempscale"}
+ ]}

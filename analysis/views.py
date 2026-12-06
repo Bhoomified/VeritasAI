@@ -1,53 +1,163 @@
+import mimetypes
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.conf import settings
-from django.db.models import QuerySet
-from django.http import Http404
+from django.core.paginator import Paginator
+from django.db.models import Count, Q
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_POST
+
+from . import orchestrator
 from .forms import VideoUploadForm
+from .model_registry import active_model, research_summary
 from .models import AnalysisRecord
-from .services import run_analysis, sha256_file
+from .security import ALLOWED_EXTENSIONS, active_analyses, sha256_file, upload_quota_exceeded
+
+
+def _owned(request, pk):
+    return get_object_or_404(AnalysisRecord, pk=pk, owner=request.user)
+
 
 def landing(request):
-    return render(request, "landing.html")
+    return render(request, "landing.html", {"research": research_summary(), "model": active_model()})
+
+
+def research(request):
+    return render(request, "analysis/research.html", {"research": research_summary(), "model": active_model()})
+
 
 @login_required
 def dashboard(request):
-    return render(request, "analysis/dashboard.html", {"recent": AnalysisRecord.objects.filter(owner=request.user)[:5]})
+    qs = AnalysisRecord.objects.filter(owner=request.user)
+    counts = dict(qs.values_list("result_state").annotate(n=Count("id")).order_by())
+    total, active = qs.count(), qs.filter(status__in=("queued", "processing")).count()
+    undecided = total - active - counts.get("likely_authentic", 0) - counts.get("likely_manipulated", 0)
+    return render(request, "analysis/dashboard.html", {
+        "recent": qs[:6], "total": total, "counts": counts, "active": active, "undecided": undecided,
+        "model": active_model(), "formats": sorted(e.lstrip(".").upper() for e in ALLOWED_EXTENSIONS),
+        "max_upload_size_mb": settings.MAX_UPLOAD_SIZE_MB,
+    })
+
 
 @login_required
 def upload(request):
+    wants_json = request.headers.get("x-requested-with") == "XMLHttpRequest"
     form = VideoUploadForm(request.POST or None, request.FILES or None)
-    if request.method == "POST" and form.is_valid():
-        record = form.save(commit=False)
-        record.owner = request.user
-        record.original_filename = record.video.name
-        record.file_hash = sha256_file(record.video)
-        record.save()
-        run_analysis(record)
-        return redirect("analysis:detail", pk=record.pk)
-    return render(request, "analysis/upload.html", {"form": form, "max_upload_size_mb": settings.MAX_UPLOAD_SIZE_MB})
+    if request.method == "POST":
+        if upload_quota_exceeded(request.user):
+            form.add_error(None, f"Upload limit reached ({settings.UPLOADS_PER_HOUR} per hour). Please try again later.")
+        elif active_analyses(request.user) >= settings.MAX_ACTIVE_ANALYSES:
+            form.add_error(None, "You already have an analysis in progress. Wait for it to finish or cancel it.")
+        elif form.is_valid():
+            record = form.save(commit=False)
+            record.owner = request.user
+            record.original_filename = request.FILES["video"].name[:255]
+            record.file_hash = sha256_file(record.video)
+            record.file_size = record.video.size
+            record.container = getattr(form, "container", "")
+            record.save()
+            orchestrator.submit(record)
+            if wants_json:
+                return JsonResponse({"ok": True, "redirect": f"/analysis/{record.pk}/"})
+            return redirect("analysis:detail", pk=record.pk)
+        if wants_json:
+            errs = [str(e) for errs in form.errors.values() for e in errs]
+            return JsonResponse({"ok": False, "errors": errs}, status=400)
+    return render(request, "analysis/upload.html", {
+        "form": form, "max_upload_size_mb": settings.MAX_UPLOAD_SIZE_MB, "model": active_model(),
+        "formats": sorted(e.lstrip(".").upper() for e in ALLOWED_EXTENSIONS),
+        "extensions": ",".join(sorted(ALLOWED_EXTENSIONS)), "quota": settings.UPLOADS_PER_HOUR})
+
 
 @login_required
 def history(request):
-    return render(request, "analysis/history.html", {"records": AnalysisRecord.objects.filter(owner=request.user)})
+    qs = AnalysisRecord.objects.filter(owner=request.user)
+    q = request.GET.get("q", "").strip()[:100]
+    state = request.GET.get("state", "")
+    if q:
+        qs = qs.filter(Q(original_filename__icontains=q) | Q(model_version__icontains=q))
+    if state in dict(AnalysisRecord.STATE_CHOICES):
+        qs = qs.filter(result_state=state)
+    elif state == "active":
+        qs = qs.filter(status__in=("queued", "processing"))
+    page = Paginator(qs, 10).get_page(request.GET.get("page"))
+    return render(request, "analysis/history.html", {"page": page, "q": q, "state": state,
+                                                     "states": AnalysisRecord.STATE_CHOICES})
+
 
 @login_required
 def detail(request, pk):
-    record = get_object_or_404(AnalysisRecord, pk=pk, owner=request.user)
-    return render(request, "analysis/detail.html", {"record": record})
+    record = _owned(request, pk)
+    return render(request, "analysis/detail.html", {"record": record, "r": record.report or {},
+                                                    "stages": AnalysisRecord.STAGES[1:-1]})
+
 
 @login_required
-def loading(request, pk):
-    record = get_object_or_404(AnalysisRecord, pk=pk, owner=request.user)
-    return render(request, "analysis/loading.html", {"record": record})
+def loading(request, pk):          # Phase-1 URL kept; the detail page now shows live progress
+    return redirect("analysis:detail", pk=pk)
+
 
 @login_required
+@require_GET
+def status(request, pk):
+    r = _owned(request, pk)
+    return JsonResponse({"status": r.status, "stage": r.stage, "stage_label": r.get_stage_display(),
+                         "stage_index": r.stage_index, "result_state": r.result_state,
+                         "done": not r.is_active, "stage_log": r.stage_log})
+
+
+@login_required
+@require_GET
+def video(request, pk):
+    """Owner-only streaming of the uploaded video (media files are never served publicly)."""
+    r = _owned(request, pk)
+    if not r.video or r.video_deleted_at:
+        raise Http404
+    try:
+        fh = r.video.open("rb")
+    except FileNotFoundError as exc:
+        raise Http404 from exc
+    resp = FileResponse(fh, content_type=mimetypes.guess_type(r.video.name)[0] or "application/octet-stream")
+    resp["Cache-Control"] = "private, no-store"
+    resp["Content-Disposition"] = "inline"
+    return resp
+
+
+@login_required
+@require_POST
+def cancel(request, pk):
+    r = _owned(request, pk)
+    if orchestrator.request_cancel(r):
+        messages.info(request, "Cancellation requested.")
+    return redirect("analysis:detail", pk=pk)
+
+
+@login_required
+@require_POST
+def delete_video(request, pk):
+    """Delete the uploaded media but keep the (non-visual) analysis report."""
+    r = _owned(request, pk)
+    if r.is_active:
+        messages.error(request, "Cancel or wait for the analysis before deleting its video.")
+    elif r.video:
+        r.video.delete(save=False)
+        r.video_deleted_at = timezone.now()
+        r.save(update_fields=["video", "video_deleted_at", "updated_at"])
+        messages.success(request, "Uploaded video deleted. The analysis report was kept.")
+    return redirect("analysis:detail", pk=pk)
+
+
+@login_required
+@require_POST
 def delete_record(request, pk):
-    record = get_object_or_404(AnalysisRecord, pk=pk, owner=request.user)
-    if request.method == "POST":
+    record = _owned(request, pk)
+    if record.is_active:
+        orchestrator.request_cancel(record)
+    if record.video:
         record.video.delete(save=False)
-        record.delete()
-        messages.success(request, "Analysis deleted.")
-        return redirect("analysis:history")
-    raise Http404
+    record.delete()
+    messages.success(request, "Analysis and uploaded video deleted.")
+    return redirect("analysis:history")

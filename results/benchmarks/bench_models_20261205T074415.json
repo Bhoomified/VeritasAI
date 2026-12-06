@@ -1,0 +1,91 @@
+{
+ "env": {
+  "utc": "2026-12-05T07:43:51.248707+00:00",
+  "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "logical_cpus": 4,
+  "torch_threads": 4,
+  "torch": "2.15.0+cu132",
+  "onnxruntime": "1.29.0",
+  "opencv": "5.1.0",
+  "python": "3.13.18"
+ },
+ "config": {
+  "suite": "models",
+  "backbones": [
+   "mobilenet_v3_small",
+   "mobilenet_v3_large",
+   "shufflenet_v2_x1_0",
+   "efficientnet_b0",
+   "efficientnet_b4",
+   "resnext50_32x4d"
+  ],
+  "frames": 16,
+  "size": 224,
+  "threads": 4,
+  "warmup": 3,
+  "repeats": 15,
+  "repeats_pre": 5,
+  "video": null,
+  "checkpoint": null,
+  "out": "results/benchmarks"
+ },
+ "models": [
+  {
+   "model": "ResNeXt50-BiLSTM (Phase-1 baseline)",
+   "params_M": 29.280065,
+   "head_params_M": 6.300161,
+   "gmacs_per_video": 67.654910464,
+   "mean_ms": 702.1657275999813,
+   "std_ms": 34.45384688881348,
+   "p50_ms": 694.8109179999165,
+   "p95_ms": 753.8558895999927,
+   "min_ms": 654.7214160000294,
+   "repeats": 15,
+   "warmup": 3,
+   "head_only_ms": 2.623907580004925
+  },
+  {
+   "model": "EfficientNet-B0 + GRU (Approach B)",
+   "params_M": 4.24883,
+   "head_params_M": 0.241282,
+   "gmacs_per_video": 6.156359296,
+   "mean_ms": 198.2478555333652,
+   "std_ms": 8.173939199191992,
+   "p50_ms": 194.93338600000243,
+   "p95_ms": 211.0496787000443,
+   "min_ms": 185.19065399993906,
+   "repeats": 15,
+   "warmup": 3,
+   "head_only_ms": 0.5040897600042626
+  },
+  {
+   "model": "EfficientNet-B0 tri-stream gated fusion (Approach C)",
+   "params_M": 4.610441,
+   "head_params_M": 0.602893,
+   "gmacs_per_video": 6.160713088,
+   "mean_ms": 191.9995207333462,
+   "std_ms": 10.252256226310088,
+   "p50_ms": 188.5496789999479,
+   "p95_ms": 207.70460500002628,
+   "min_ms": 177.92977500005236,
+   "repeats": 15,
+   "warmup": 3,
+   "head_only_ms": 1.43848162000495
+  },
+  {
+   "model": "MobileNetV3-Large tri-stream gated fusion (Approach C, light)",
+   "params_M": 3.491645,
+   "head_params_M": 0.519693,
+   "gmacs_per_video": 3.432141696,
+   "mean_ms": 101.38948893332629,
+   "std_ms": 7.8011809323100625,
+   "p50_ms": 97.77016099997127,
+   "p95_ms": 115.92132089995174,
+   "min_ms": 96.14787399993929,
+   "repeats": 15,
+   "warmup": 3,
+   "head_only_ms": 1.4138451199983137
+  }
+ ]
+}

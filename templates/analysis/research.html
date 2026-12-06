@@ -1,0 +1,110 @@
+{% extends "base.html" %}{% load veritas %}
+{% block title %}Research &amp; transparency{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="eyebrow">Research &amp; transparency</div><h1>How VeritasAI works and what has been measured</h1>
+  <p>Every number on this page is read from raw result files committed to the repository. Where a result does not exist yet, this page says so.</p></div></div>
+
+<section class="card">
+  <div class="card-head"><h3>Hypothesis under test</h3><span class="pill warn"><svg class="icon sm"><use href="#i-flask"/></svg>{% if research.accuracy %}not supported in-domain so far · cross-dataset pending{% else %}not yet confirmed{% endif %}</span></div>
+  <p>A lightweight tri-stream detector (appearance, temporal feature differences and FFT frequency evidence, all computed on
+    <strong>one shared</strong> ImageNet-pretrained CNN) can be competitive with heavier spatio-temporal detectors and generalise
+    better across datasets, at a fraction of their compute.</p>
+  <p class="small muted">Accuracy so far is measured on WildDeepfake (in-the-wild internet videos, official test split). The planned
+    FaceForensics++ (c23) benchmark and the Celeb-DF v2 cross-dataset evaluation are pending dataset access. On WildDeepfake, the simple
+    frame-averaging baseline generalised better than the tri-stream model (see the table below). Model selection, calibration, the decision threshold and the inconclusive band are fitted on validation data only;
+    test sets are evaluated once, after everything is frozen.</p>
+</section>
+
+<section class="card">
+  <div class="card-head"><h3>Detection accuracy</h3>
+    {% if research.experiments %}<span class="pill info">{{ research.experiments|length }} run{{ research.experiments|length|pluralize }}</span>
+    {% else %}<span class="pill warn"><svg class="icon sm"><use href="#i-clock"/></svg>pending</span>{% endif %}</div>
+  {% if research.experiments %}
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Run</th><th scope="col">Approach</th><th scope="col">Data</th><th scope="col" class="num">Val AUC</th><th scope="col" class="num">Test AUC</th><th scope="col" class="num">Test EER</th><th scope="col" class="num">Test ECE</th><th scope="col" class="num">Decided</th></tr></thead>
+    <tbody>{% for e in research.experiments %}
+      <tr><td class="nowrap">{{ e.run_id|truncatechars:28 }}</td><td>{{ e.approach }} · {{ e.backbone }}{% if e.head %} / {{ e.head }}{% endif %}</td>
+        <td>{{ e.dataset|default:"—" }}</td>
+        <td class="num">{{ e.val_auc_best|default:"—" }}</td><td class="num">{{ e.test_roc_auc|default:"—" }}</td><td class="num">{{ e.test_eer|default:"—" }}</td><td class="num">{{ e.test_ece|default:"—" }}</td><td class="num">{% if e.test_coverage %}{{ e.test_coverage|pct }}{% else %}—{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="small muted">Test AUC is the mean ± standard deviation over 3 seeds. "Decided" is the share of test videos outside the
+    inconclusive band of the selected seed (the rest are reported as Inconclusive). Val AUC is the selected seed's validation AUC.</p>
+  {% else %}
+  <div class="empty"><svg class="icon"><use href="#i-lock"/></svg>
+    <p>No benchmark accuracy has been measured yet. FaceForensics++ and Celeb-DF v2 require signed access forms, which are pending.
+      Results on synthetic test fixtures only verify the code and are never reported as accuracy.</p></div>
+  {% endif %}
+</section>
+
+{% if research.backbones %}
+<section class="card">
+  <div class="card-head"><h3>Backbone CPU latency per 16-frame video</h3><span class="pill">PyTorch eager · fp32 · batch 1</span></div>
+  <div class="bar-chart" role="img" aria-label="Mean latency per video for each backbone; see the table below for values">
+    {% for b in research.backbones %}
+    <div class="bar-row tip" data-tip="{{ b.model }}: {{ b.mean_ms|num:1 }} ms mean · p95 {{ b.p95_ms|num:1 }} ms · {{ b.gmacs_per_video|num:2 }} GMACs · {{ b.params_M|num:2 }} M params">
+      <span class="name">{{ b.model }}</span>
+      <div class="bar-track"><div class="bar{% if b.model == 'efficientnet_b0' %} focus{% endif %}" data-w="{{ b.bar }}"></div></div>
+      <span class="val">{{ b.mean_ms|num:0 }} ms</span>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="small muted">The highlighted bar is the backbone used by the proposed detector. Hover a bar for percentiles and compute.</p>
+  <details><summary class="small">Table view</summary>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Backbone</th><th scope="col" class="num">Params (M)</th><th scope="col" class="num">GMACs / video</th><th scope="col" class="num">Mean ms</th><th scope="col" class="num">p50</th><th scope="col" class="num">p95</th><th scope="col" class="num">MAC reduction vs ResNeXt50</th></tr></thead>
+      <tbody>{% for b in research.backbones %}<tr><td>{{ b.model }}</td><td class="num">{{ b.params_M|num:2 }}</td><td class="num">{{ b.gmacs_per_video|num:2 }}</td><td class="num">{{ b.mean_ms|num:1 }}</td><td class="num">{{ b.p50_ms|num:1 }}</td><td class="num">{{ b.p95_ms|num:1 }}</td><td class="num">{{ b.mac_reduction|num:1 }}×</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+</section>
+{% endif %}
+
+{% if research.models %}
+<section class="card">
+  <div class="card-head"><h3>Complete detectors</h3>
+    {% if research.headline.mac_ratio %}<span class="pill info">{{ research.headline.mac_ratio|num:1 }}× fewer MACs · {{ research.headline.latency_ratio|num:2 }}× faster than the baseline</span>{% endif %}</div>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Model</th><th scope="col" class="num">Params (M)</th><th scope="col" class="num">GMACs / video</th><th scope="col" class="num">Mean ms</th><th scope="col" class="num">p95 ms</th><th scope="col" class="num">Head-only ms</th></tr></thead>
+    <tbody>{% for m in research.models %}<tr><td>{{ m.model }}</td><td class="num">{{ m.params_M|num:2 }}</td><td class="num">{{ m.gmacs_per_video|num:2 }}</td><td class="num">{{ m.mean_ms|num:1 }}</td><td class="num">{{ m.p95_ms|num:1 }}</td><td class="num">{{ m.head_only_ms|num:2 }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="small muted">The MAC reduction and the wall-clock speed-up differ: depthwise convolutions in EfficientNet are memory-bound on CPU, so fewer MACs do not translate one-to-one into lower latency. Latency on this shared VM varies by about ±30 % between runs.</p>
+</section>
+{% endif %}
+
+{% if research.onnx %}
+<section class="card">
+  <div class="card-head"><h3>Deployment runtimes</h3><span class="pill">same tri-stream model</span></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Runtime</th><th scope="col" class="num">Mean ms</th><th scope="col" class="num">p95 ms</th><th scope="col" class="num">Size (MB)</th><th scope="col" class="num">Max |Δ logit| vs PyTorch</th></tr></thead>
+    <tbody>{% for o in research.onnx %}<tr><td>{{ o.runtime }}</td><td class="num">{{ o.mean_ms|num:1 }}</td><td class="num">{{ o.p95_ms|num:1 }}</td><td class="num">{{ o.size_MB|num:1 }}</td><td class="num">{{ o.max_abs_logit_diff|sci }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="small muted">Dynamic INT8 quantisation made this model slower on this CPU. It is reported as a negative result and is not used.</p>
+</section>
+{% endif %}
+
+<div class="grid g-2">
+  <section class="card">
+    <div class="card-head"><h3>Decision states</h3></div>
+    <ul class="small">
+      <li><strong>Likely Authentic / Likely Manipulated</strong>: the calibrated score is outside the inconclusive band around the validation threshold.</li>
+      <li><strong>Inconclusive</strong>: the score is too close to the threshold. The band is chosen on validation data to keep selective error low.</li>
+      <li><strong>Insufficient Facial Evidence</strong>: too few sampled frames contained a usable face.</li>
+      <li><strong>Unsupported Video</strong>, <strong>Model Unavailable</strong>, <strong>Analysis Failed</strong>: no score is produced.</li>
+    </ul>
+  </section>
+  <section class="card">
+    <div class="card-head"><h3>Known limitations</h3></div>
+    <ul class="small muted">
+      <li>Video-level decisions only: no pixel- or frame-level localisation of manipulations.</li>
+      <li>Generalisation to unseen generators, compression levels and datasets is an open research question.</li>
+      <li>Only the most prominent tracked face is analysed.</li>
+      <li>A result is statistical evidence, not proof, and should not be the sole basis for a consequential decision.</li>
+    </ul>
+  </section>
+</div>
+
+{% if research.env %}
+<p class="xs muted">Benchmark environment: {{ research.env.cpu }}, {{ research.env.torch_threads }} threads, PyTorch {{ research.env.torch }},
+  ONNX Runtime {{ research.env.onnxruntime }}, measured {{ research.env.utc|slice:":16" }} UTC. Sources: {{ research.sources|join:", " }}.</p>
+{% endif %}
+{% endblock %}

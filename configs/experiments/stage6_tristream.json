@@ -1,0 +1,5 @@
+{"name": "stage6_tristream",
+ "description": "Approach C main model: EfficientNet-B0 shared features, gated fusion, modality dropout 0.2, aux 0.3, 3 seeds, evaluated once on FF++ test and Celeb-DF.",
+ "vars": {"DATA": "/kaggle/working", "BB": "efficientnet_b0"},
+ "defaults": {"--feats": "${DATA}/feats/ffpp_${BB}", "--cross": ["${DATA}/feats/celebdf_${BB}/test.npz"], "--epochs": 40, "--seeds": 3, "--head": "fusion"},
+ "runs": [{"--fusion": "gated"}, {"--fusion": "gated", "--motion": "both", "--tag": "_motionboth"}]}

@@ -1,0 +1,6 @@
+{"name": "stage5_backbone_temporal",
+ "description": "Approach B grid: 5 backbones x 6 temporal models, 1 seed first; re-run the top configs (val AUC) with 3 seeds via stage5b.",
+ "vars": {"DATA": "/kaggle/working"},
+ "defaults": {"--epochs": 40, "--seeds": 1, "--no-test": true},
+ "grid": {"--feats": ["${DATA}/feats/ffpp_mobilenet_v3_small", "${DATA}/feats/ffpp_mobilenet_v3_large", "${DATA}/feats/ffpp_shufflenet_v2_x1_0", "${DATA}/feats/ffpp_efficientnet_b0", "${DATA}/feats/ffpp_resnext50_32x4d"],
+          "--head": ["mean", "max", "lstm", "gru", "tcn", "attn"]}}

@@ -1,0 +1,56 @@
+{
+ "suite": "BENCH-008 static INT8 vs fp32 backbone (EfficientNet-B0 of cv-A), 16 frames, ORT, 4 threads, 5 rotated rounds x 20 runs",
+ "utc": "2026-12-05T19:33:50.807791+00:00",
+ "env": {
+  "utc": "2026-12-05T19:33:50.823871+00:00",
+  "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "logical_cpus": 4,
+  "torch_threads": 4,
+  "torch": "2.15.0+cu132",
+  "onnxruntime": "1.29.0",
+  "opencv": "5.1.0",
+  "python": "3.13.18"
+ },
+ "results": {
+  "ORT fp32": {
+   "file": "results/runs/quant_pct_test/backbone_fp32.onnx",
+   "mean_of_rounds_ms": 52.34905469991645,
+   "sd_of_rounds_ms": 1.545583259883828,
+   "round_means_ms": [
+    51.141793499846244,
+    50.34452279987818,
+    52.05316129986386,
+    54.44129499992414,
+    53.764500900069834
+   ],
+   "p50_ms": 52.13614649892406
+  },
+  "ORT static INT8 (MinMax, all ops)": {
+   "file": "results/runs/quant/backbone_int8_static_minmax.onnx",
+   "mean_of_rounds_ms": 45.29661212989595,
+   "sd_of_rounds_ms": 2.1426445550064726,
+   "round_means_ms": [
+    41.93708639977558,
+    44.07041399981608,
+    47.07198599999174,
+    47.939459849840205,
+    45.46411440005613
+   ],
+   "p50_ms": 44.07526449995203
+  },
+  "ORT static INT8 (Percentile, Conv/Gemm only)": {
+   "file": "results/runs/quant_pct_test/backbone_int8_static_percentile_convonly_n8.onnx",
+   "mean_of_rounds_ms": 134.26785123006994,
+   "sd_of_rounds_ms": 7.47797773732587,
+   "round_means_ms": [
+    134.5474547001686,
+    132.0036059000813,
+    126.63095110010545,
+    148.29237530011596,
+    129.86486914987836
+   ],
+   "p50_ms": 131.8437769996308
+  }
+ }
+}

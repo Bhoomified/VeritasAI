@@ -9,7 +9,7 @@
 Cheap tricks used: AMP fp16, channels_last, only the last N stages trainable, 8 of the 16 cached
 frames per clip during training, JPEG-compression + blur augmentation (robust to WhatsApp/YouTube re-encoding).
 """
-import argparse, csv, random
+import argparse, csv, json, random
 from pathlib import Path
 import cv2
 import numpy as np
@@ -18,7 +18,8 @@ from torch import nn
 from torch.utils.data import DataLoader, Dataset
 from .faces import load_strip
 from .nets import Backbone, FrameModel, VideoModel, build_head, count_params
-from .evalutils import seed_all, pick_device, metrics, best_threshold, log_result, time_it, deploy_cost
+from . import evaluation as E
+from .evalutils import seed_all, pick_device, deploy_cost
 
 
 def aug_frame(img, rng):
@@ -66,10 +67,11 @@ def to_input(x, dev):
 
 @torch.no_grad()
 def predict(model, dl, dev, amp):
+    """Returns (labels, LOGITS)."""
     model.eval(); P, Y = [], []
     for x, y in dl:
         with torch.autocast("cuda", dtype=torch.float16, enabled=amp):
-            P.append(torch.sigmoid(model(to_input(x, dev)).float()).cpu())
+            P.append(model(to_input(x, dev)).float().cpu())
         Y.append(y)
     return torch.cat(Y).numpy(), torch.cat(P).numpy()
 
@@ -86,7 +88,10 @@ if __name__ == "__main__":
     ap.add_argument("--bs", type=int, default=8); ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--workers", type=int, default=2); ap.add_argument("--patience", type=int, default=3)
     ap.add_argument("--device", default="auto"); ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--out", default="checkpoints"); ap.add_argument("--results", default="results.csv")
+    ap.add_argument("--accum", type=int, default=1, help="gradient accumulation steps")
+    ap.add_argument("--agg", default="prob", choices=["prob", "logit", "max"], help="approach A video aggregation")
+    ap.add_argument("--target-risk", type=float, default=0.1)
+    ap.add_argument("--out", default="checkpoints"); ap.add_argument("--results", default="results")
     a = ap.parse_args()
     if a.head == "fusion":
         raise SystemExit("fusion head needs cached frequency features: use ml.train_head (approach C)")
@@ -94,7 +99,7 @@ if __name__ == "__main__":
 
     bb = Backbone(a.backbone, pretrained=True); bb.freeze(a.unfreeze if a.unfreeze else 0)
     if a.mode == "frame":
-        model = FrameModel(bb)
+        model = FrameModel(bb, agg=a.agg)
     else:
         model = VideoModel(bb, build_head(a.head, bb.dim, freq_dim=64))
     model = model.to(dev).to(memory_format=torch.channels_last)
@@ -107,7 +112,7 @@ if __name__ == "__main__":
     bb_params = [p for p in bb.parameters() if p.requires_grad]
     other = [p for n, p in model.named_parameters() if p.requires_grad and not n.startswith("backbone.")]
     opt = torch.optim.AdamW([{"params": bb_params, "lr": a.lr / 3}, {"params": other, "lr": a.lr}], weight_decay=1e-2)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, [a.lr / 3, a.lr], total_steps=a.epochs * len(dl_tr))
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, [a.lr / 3, a.lr], total_steps=max(1, a.epochs * len(dl_tr) // a.accum))
     scaler = torch.amp.GradScaler("cuda", enabled=amp)
     print("trainable params:", count_params(model, trainable=True), "/", count_params(model))
 
@@ -122,13 +127,14 @@ if __name__ == "__main__":
                     logit = model.forward_frames(x.flatten(0, 1)); y = y.repeat_interleave(x.shape[1])
                 else:
                     logit = model(x)
-                loss = lossf(logit.float(), y)
-            opt.zero_grad(set_to_none=True); scaler.scale(loss).backward()
-            scaler.unscale_(opt); nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            scaler.step(opt); scaler.update(); sched.step()
+                loss = lossf(logit.float(), y) / a.accum
+            scaler.scale(loss).backward()
+            if (step + 1) % a.accum == 0:
+                scaler.unscale_(opt); nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                scaler.step(opt); scaler.update(); sched.step(); opt.zero_grad(set_to_none=True)
             if step % 50 == 0:
                 print(f"epoch {ep + 1} step {step}/{len(dl_tr)} loss {loss.item():.4f}")
-        yv, pv = predict(model, dl_va, dev, amp); auc = metrics(yv, pv)["auc"]
+        yv, zv = predict(model, dl_va, dev, amp); auc = E.classification_report(yv, E.sigmoid(zv))["roc_auc"]
         print(f"epoch {ep + 1} val_auc {auc:.4f}")
         if auc > best + 1e-4:
             best, bad = auc, 0
@@ -138,20 +144,34 @@ if __name__ == "__main__":
             if bad >= a.patience: break
 
     model.load_state_dict(torch.load(ck.with_suffix(".tmp"), map_location=dev, weights_only=True))
-    yv, pv = predict(model, dl_va, dev, amp); thr = best_threshold(yv, pv)
-    res = {"test": metrics(*predict(model, DataLoader(StripSet(a.faces, a.test), a.bs, num_workers=a.workers), dev, amp), thr)}
-    for i, c in enumerate(a.cross):
-        res[f"cross{i}"] = metrics(*predict(model, DataLoader(StripSet(Path(c).parent, c), a.bs, num_workers=a.workers), dev, amp), thr)
+    yv, zv = predict(model, dl_va, dev, amp)
+    ca, cb = E.fit_platt(zv, yv)
+    calib = {"method": "platt", "a": ca, "b": cb, "temperature": 1 / ca}
+    pv = E.apply_calibration(zv, calib)
+    calib["threshold"] = E.youden_threshold(yv, pv)
+    calib["band"] = E.fit_abstention_band(yv, pv, calib["threshold"], a.target_risk)
+    evals = [("test", DataLoader(StripSet(a.faces, a.test), a.bs, num_workers=a.workers))]
+    evals += [(f"cross{i}", DataLoader(StripSet(Path(c).parent, c), a.bs, num_workers=a.workers)) for i, c in enumerate(a.cross)]
+    res = {"val": E.classification_report(yv, pv, calib["threshold"])}
+    for name, dl in evals:
+        y, z = predict(model, dl, dev, amp)
+        p = E.apply_calibration(z, calib)
+        res[name] = E.classification_report(y, p, calib["threshold"])
+        res[name]["abstention"] = E.AbstentionPolicy(calib["threshold"], calib["band"]).evaluate(y, p)
     T = 16
     state = {k: v.cpu() for k, v in model.state_dict().items()}
-    torch.save({"format": "veritas-v2", "kind": a.mode, "backbone": a.backbone, "head": a.head if a.mode == "video" else None,
-                "head_kwargs": {}, "model_state": state, "num_frames": T, "img_size": 224, "threshold": thr,
-                "metrics": res, "model_version": f"veritas-{a.backbone}-{a.mode}-ft"}, ck)
+    torch.save({"format": "veritas-v3", "kind": a.mode, "backbone": a.backbone, "head": a.head if a.mode == "video" else None,
+                "head_kwargs": {}, "agg": a.agg, "model_state": state, "num_frames": T, "img_size": 224, "threshold": calib["threshold"],
+                "temperature": calib["temperature"], "calibration": calib, "abstain_band": calib["band"], "calibrated": True,
+                "metrics": res, "model_version": f"veritas-{a.backbone}-{a.mode}-ft-u{a.unfreeze}"}, ck)
     ck.with_suffix(".tmp").unlink(missing_ok=True)
-    row = {"approach": "A" if a.mode == "frame" else "D", "backbone": a.backbone,
-           "head": "frame-mean" if a.mode == "frame" else a.head + "-ft", "dataset": Path(a.faces).name,
-           "head_params": count_params(model) - count_params(bb), "head_ms": "", **deploy_cost(model, T)}
+    from .train_head import append_results
+    row = {"run_id": ck.stem, "approach": "A" if a.mode == "frame" else "D", "backbone": a.backbone,
+           "head": f"frame-{a.agg}-ft" if a.mode == "frame" else f"{a.head}-ft-u{a.unfreeze}", "frames": T,
+           "dataset": Path(a.faces).name, "seeds": 1, **deploy_cost(model, T)}
     for split, m in res.items():
-        for k in ("auc", "acc", "f1", "eer"):
-            row[f"{split}_{k}"] = m[k]
-    log_result(a.results, row); print("saved", ck)
+        if split == "val":
+            continue
+        for k in ("roc_auc", "pr_auc", "accuracy", "f1", "eer", "ece", "brier"):
+            row[f"{split}_{k}"] = f"{m[k]:.4f}"
+    append_results(a.results, row); print(json.dumps(row, indent=1)); print("saved", ck)

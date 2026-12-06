@@ -1,4 +1,5 @@
-"""Metrics used in every experiment (same protocol for all 4 approaches)."""
+"""Small shared helpers (seeding, device, timing). The metric protocol lives in ml.evaluation;
+`metrics`/`best_threshold` are kept for backward compatibility with Phase-1 scripts."""
 import csv, json, random, time
 from pathlib import Path
 import numpy as np
@@ -61,15 +62,18 @@ def time_it(fn, warmup=3, runs=20):
     return (time.perf_counter() - t) / runs * 1000  # ms
 
 
-def deploy_cost(model, frames=16, threads=4):
-    """Params (M), GFLOPs and CPU latency for ONE video – the deployment target is a plain CPU."""
+def deploy_cost(model, frames=16, threads=4, freq_dim=64):
+    """Params (M), GMACs ("GFLOPs" in the usual paper convention) and CPU latency for ONE video.
+    The deployment target is a plain CPU; see ml.benchmark for the full methodology."""
     import copy
     from torch.utils.flop_counter import FlopCounterMode
+    old = torch.get_num_threads()
     torch.set_num_threads(threads)
     m = copy.deepcopy(model).float().cpu().eval()
-    x, f = torch.rand(1, frames, 3, 224, 224), torch.zeros(1, frames, 64)
+    x, f = torch.rand(1, frames, 3, 224, 224), torch.zeros(1, frames, freq_dim)
     with FlopCounterMode(display=False) as fc, torch.no_grad():
         m(x, f)
-    ms = time_it(lambda: m(x, f), 1, 3)
+    ms = time_it(lambda: m(x, f), 2, 5)
+    torch.set_num_threads(old)
     return {"params_M": round(sum(p.numel() for p in m.parameters()) / 1e6, 2),
-            "gflops": round(fc.get_total_flops() / 2e9, 2), "cpu_ms_video": round(ms, 1)}
+            "gmacs": round(fc.get_total_flops() / 2e9, 2), "cpu_ms_video": round(ms, 1)}
