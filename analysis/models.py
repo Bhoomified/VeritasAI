@@ -83,3 +83,62 @@ class AnalysisRecord(models.Model):
         return {"likely_authentic": "ok", "likely_manipulated": "alert", "inconclusive": "warn",
                 "insufficient_faces": "warn", "unsupported_video": "muted", "model_unavailable": "muted",
                 "analysis_failed": "muted"}.get(self.result_state, "muted")
+
+
+class Review(models.Model):
+    DECISIONS = {"authentic": "Verified authentic", "manipulated": "Verified manipulated",
+                 "uncertain": "Inconclusive after review"}
+    record = models.OneToOneField(AnalysisRecord, on_delete=models.CASCADE, related_name="review")
+    reason = models.CharField(max_length=200, default="Within the model's abstention band")
+    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    status = models.CharField(max_length=20, default="pending", choices=[
+        ("pending", "Pending"), ("assigned", "Assigned"), *DECISIONS.items()])
+    notes = models.TextField(blank=True)
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        permissions = [("verify_media", "Independently review inconclusive media")]
+
+
+class ReviewEvent(models.Model):
+    # No cascading foreign keys. Keep only reference IDs and transitions after erasure.
+    analysis_id = models.PositiveBigIntegerField(db_index=True)
+    actor_id = models.PositiveBigIntegerField(null=True)
+    action = models.CharField(max_length=32)
+    created = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValueError("Review events are append-only")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Review events are append-only")
+
+
+class AgentRun(models.Model):
+    agent = models.CharField(max_length=20, db_index=True)
+    version = models.CharField(max_length=20, default="1")
+    started = models.DateTimeField(auto_now_add=True)
+    seconds = models.FloatField(null=True)
+    error = models.CharField(max_length=100, blank=True)
+
+
+class MailPreference(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="mail_pref")
+    verified = models.EmailField(blank=True)
+    enabled = models.BooleanField(default=False)
+
+
+class Delivery(models.Model):
+    key = models.CharField(max_length=160, unique=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    record = models.ForeignKey(AnalysisRecord, null=True, on_delete=models.CASCADE)
+    event = models.CharField(max_length=40)
+    address = models.EmailField()
+    status = models.CharField(max_length=20, default="pending")
+    attempts = models.PositiveIntegerField(default=0)
+    due = models.DateTimeField()
+    created = models.DateTimeField(auto_now_add=True)
+    updated = models.DateTimeField(auto_now=True)
+    errors = models.JSONField(default=list)

@@ -30,6 +30,7 @@ from ml.explain import grounded_explanation
 from ml.inference import ResultState, analyse_video
 
 from .models import AnalysisRecord
+from .agents import execution, escalate, enqueue
 
 log = logging.getLogger("veritasai.analysis")
 _EXECUTOR: ThreadPoolExecutor | None = None
@@ -116,13 +117,25 @@ def run(record_id: int):
         def progress(stage):
             _set_stage(record, stage, started)
 
-        if record.media_type == "image":
-            outcome = analyse_image(record.video.path, settings.IMAGE_CHECKPOINT_PATH, progress)
-        else:
-            outcome = analyse_video(record.video.path, settings.MODEL_CHECKPOINT_PATH or None,
-                                    progress=progress, min_face_ratio=settings.MIN_FACE_RATIO)
-        apply_outcome(record, outcome, started)
-        record.save()
+        with execution("forensic") as trace:
+            if record.media_type == "image":
+                outcome = analyse_image(record.video.path, settings.IMAGE_CHECKPOINT_PATH, progress)
+            else:
+                outcome = analyse_video(record.video.path, settings.MODEL_CHECKPOINT_PATH or None,
+                                        progress=progress, min_face_ratio=settings.MIN_FACE_RATIO)
+            apply_outcome(record, outcome, started)
+            record.save()
+            if record.status == "failed":
+                trace.error = "AnalysisFailed"
+        try:
+            if record.result_state == "inconclusive":
+                if "review" not in settings.DISABLED_AGENTS:
+                    with execution("review"):
+                        escalate(record)
+            else:
+                enqueue(record.owner, record.result_state, record)
+        except Exception:
+            log.exception("Post-processing failed for %s", record.pk)
         log.info("analysis %s finished: %s in %.2fs", record.pk, record.result_state, record.processing_duration)
     except Cancelled:
         record.status, record.stage = "cancelled", "done"
