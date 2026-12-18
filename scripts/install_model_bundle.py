@@ -15,7 +15,7 @@ def unpack(bundle, dest):
         for name in allowed:
             item = z.getinfo(name)
             if (
-                item.file_size > (40 if name == "encoder.pt" else 8) * 1024**2
+                item.file_size > (384 if name == "encoder.pt" else 8) * 1024**2
                 or item.external_attr >> 28 == 10
             ):
                 raise ValueError("Oversize or symlink")

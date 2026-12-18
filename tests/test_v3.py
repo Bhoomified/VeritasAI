@@ -16,6 +16,34 @@ from tests.test_phase3 import upload
 
 
 class EvidenceTests(SimpleTestCase):
+    def test_unknown_holdout(self):
+        rows = [dict(dataset="known", label=k) for k in ("camera", "generated")]
+        with self.assertRaisesRegex(ValueError, "Unknown holdout"):
+            prepare(rows, holdout=["typo"])
+
+    def test_clip_batches_are_normalized(self):
+        import torch
+        from ml.v3 import features
+
+        net = torch.nn.Sequential(torch.nn.AdaptiveAvgPool2d(1), torch.nn.Flatten())
+
+        # Use a separate wrapper so the extra visual module never changes B0 forward.
+        class Model(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.b0 = torch.nn.Conv2d(3, 2, 1)
+                self.clip_visual = net
+
+            def forward(self, x):
+                return self.b0(x).mean((2, 3))
+
+        frames = [np.full((128, 128, 3), v, np.uint8) for v in (0, 255)]
+        rows = features(Model(), frames, batch=1)
+        for values, _ in rows:
+            self.assertEqual(values["whole"].shape, (2,))
+            self.assertAlmostEqual(np.linalg.norm(values["clip"]), 1, places=5)
+        self.assertLess(rows[0][0]["clip"] @ rows[1][0]["clip"], 0)
+
     def test_groups(self):
         with tempfile.TemporaryDirectory() as d:
             rng = np.random.default_rng(9)

@@ -105,6 +105,9 @@ def prepare(rows, seed=42, cap=None, holdout=()):
         raise ValueError(
             "Attach camera/ and generated/ folders or veritas_manifest.csv. edited/ is optional."
         )
+    known = {r["dataset"] for r in rows} | {r.get("generator") for r in rows}
+    if any(not name or name not in known for name in holdout):
+        raise ValueError("Unknown holdout. Check exact generator and dataset names.")
     rng = random.Random(seed)
     rng.shuffle(rows)
     taken = Counter()
@@ -203,4 +206,11 @@ def prepare(rows, seed=42, cap=None, holdout=()):
             raise ValueError(
                 f"Insufficient independent groups in {part}. Add more data."
             )
+    for name in holdout:
+        field = (
+            "generator" if any(r.get("generator") == name for r in rows) else "dataset"
+        )
+        matches = [r for r in valid if r.get(field) == name]
+        if not matches or any(r["split"] != "external" for r in matches):
+            raise ValueError("Missing or leaking holdout. Check the sample cap.")
     return valid

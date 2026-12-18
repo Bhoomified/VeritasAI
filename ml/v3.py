@@ -20,7 +20,11 @@ LOCK = threading.RLock()
 
 
 def digest(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    h = hashlib.sha256()
+    with Path(path).open("rb") as f:
+        for block in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(block)
+    return h.hexdigest()
 
 
 def signal(tile):
@@ -193,6 +197,37 @@ def encoder(pretrained=True):
     return m.eval()
 
 
+def clip_visual(pretrained):
+    import open_clip
+
+    import os
+
+    source = os.getenv("VERITAS_CLIP_WEIGHTS")
+    if pretrained and source:
+        from open_clip.openai import load_openai_model
+
+        if (
+            digest(source)
+            != "40d365715913c9da98579312b702a82c18be219cc2a73407c4526f58eba950af"
+        ):
+            raise ValueError("Unexpected OpenAI ViT-B-32.pt checksum")
+        return (
+            load_openai_model(source, device="cpu").visual.eval().requires_grad_(False)
+        )
+    model = open_clip.create_model(
+        "ViT-B-32-quickgelu", pretrained="openai" if pretrained else None
+    )
+    return model.visual.eval().requires_grad_(False)
+
+
+def clip_features(visual, frames, device):
+    x = torch.from_numpy(np.stack(frames)).permute(0, 3, 1, 2).to(device).float() / 255
+    mean = x.new_tensor([0.48145466, 0.4578275, 0.40821073])
+    std = x.new_tensor([0.26862954, 0.26130258, 0.27577711])
+    vectors = visual((x - mean[:, None, None]) / std[:, None, None])
+    return torch.nn.functional.normalize(vectors.float(), dim=1).cpu().numpy()
+
+
 def tensors(crops, device):
     x = (
         torch.from_numpy(np.stack([cv2.resize(a, (224, 224)) for a in crops]))
@@ -233,6 +268,13 @@ def features(model, images, batch=16, amp=False, face_head=None, face_margin=1.2
             values["face"] = np.mean(faces, axis=0)
             if face_head:
                 info["face_logits"] = logits(face_head, faces).tolist()
+    if hasattr(model, "clip_visual"):
+        for start in range(0, len(items), batch):
+            block = items[start : start + batch]
+            frames = [group[0] for group, _, _ in block]
+            embeddings = clip_features(model.clip_visual, frames, dev)
+            for (_, values, _), embedding in zip(block, embeddings):
+                values["clip"] = embedding
     return [(values, info) for _, values, info in items]
 
 
@@ -336,6 +378,8 @@ def load_bundle(folder, device="cpu", testing=False):
     if not testing and spec["minimum"] >= 1:
         raise ValueError("No selected operating point")
     net = encoder(False)
+    if config.get("clip"):
+        net.clip_visual = clip_visual(False)
     net.load_state_dict(
         torch.load(root / "encoder.pt", map_location="cpu", weights_only=True)
     )

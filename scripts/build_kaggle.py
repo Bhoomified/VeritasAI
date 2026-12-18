@@ -46,6 +46,11 @@ BATCH_SIZE = 16
 EPOCHS = 3 if TRAINING_MODE=='balanced' else (15 if TRAINING_MODE=='full' else 0)
 PATIENCE = 4
 USE_AMP = torch.cuda.is_available()
+import os
+CLIP_WEIGHTS = None  # Optional path to the official OpenAI ViT-B-32.pt
+if CLIP_WEIGHTS: os.environ["VERITAS_CLIP_WEIGHTS"] = str(CLIP_WEIGHTS)
+else: os.environ.pop("VERITAS_CLIP_WEIGHTS", None)
+USE_CLIP = True  # Set False for B0-only baseline
 HOLDOUT = []  # Exact manifest dataset or generator names
 SEED = 42
 CUSTOM_IMAGE = None
@@ -67,7 +72,10 @@ m(
     """## Shared training source
 The following cell writes a private Python package under the working directory. It contains the same feature code as the Django adapter. Inspect it before running on private data."""
 )
-code = """package = WORK_ROOT/'veritas_lab'
+code = """if USE_CLIP:
+    import subprocess
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "open_clip_torch==2.32.0"])
+package = WORK_ROOT/'veritas_lab'
 package.mkdir(exist_ok=True)
 (package/'__init__.py').write_text('')
 """
@@ -112,7 +120,7 @@ m(
 Training fits component heads. The separate fusion set fits logistic stacking. Calibration fits temperature and a confidence cutoff. Tests are scored only after fitting. Review training-source permissions and the split inventory before sharing outputs. A smoke archive is rejected by the installer."""
 )
 c("""try:
-    out=train(INPUT_ROOT,WORK_ROOT,TRAINING_MODE,BATCH_SIZE,SEED,HOLDOUT,USE_AMP,EPOCHS,PATIENCE,face_margin=FACE_MARGIN,stage=STAGE)
+    out=train(INPUT_ROOT,WORK_ROOT,TRAINING_MODE,BATCH_SIZE,SEED,HOLDOUT,USE_AMP,EPOCHS,PATIENCE,face_margin=FACE_MARGIN,stage=STAGE,clip=USE_CLIP)
 except torch.cuda.OutOfMemoryError:
     torch.cuda.empty_cache()
     raise RuntimeError("Reduce BATCH_SIZE to 4 or 1 and rerun. The interrupted run is incomplete.") from None

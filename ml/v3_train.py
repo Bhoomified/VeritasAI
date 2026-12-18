@@ -17,6 +17,7 @@ from .v3 import (
     SCHEMA,
     FILES,
     encoder,
+    clip_visual,
     features,
     stack,
     logits,
@@ -237,6 +238,7 @@ def train(
     face_margin=1.25,
     cap=None,
     stage="all",
+    clip=False,
 ):
     if (
         batch < 1
@@ -317,6 +319,7 @@ def train(
         amp=amp,
         split=digest(out / "splits.json"),
     )
+    cfg["clip"] = clip
     key = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
     cache = cache / key
     cache.mkdir(parents=True, exist_ok=True)
@@ -327,6 +330,8 @@ def train(
         cache.mkdir(exist_ok=True)
     if stage == "tune":
         return out
+    if clip:
+        net.clip_visual = clip_visual(True).to(device)
     data = []
     for offset in range(0, len(records), batch):
         rows = records[offset : offset + batch]
@@ -355,7 +360,7 @@ def train(
         return [i for i, r in enumerate(records) if r["split"] == part]
 
     branches = {}
-    for name in ("whole", "frequency", "noise", "patch", "face"):
+    for name in ("whole", "frequency", "noise", "patch", "face", "clip"):
         idx = [i for i in ids("train") if name in data[i][0]]
         if len(set(y[idx])) == k and min(Counter(y[idx]).values()) >= 2:
             branches[name] = fit([data[i][0][name] for i in idx], y[idx])
@@ -390,7 +395,9 @@ def train(
     )
     spec = dict(
         schema=SCHEMA,
-        architecture="ImageNet EfficientNet-B0, standardized logistic heads, logistic stack",
+        architecture="ImageNet EfficientNet-B0"
+        + (" + OpenAI CLIP ViT-B/32" if clip else "")
+        + ", standardized logistic heads, logistic stack",
         input_rgb=[224, 224, 3],
         feature_order=list(branches),
         device=device,
@@ -482,6 +489,16 @@ def train(
         subset = [i for i in ids("external") if records[i].get("generator") == key]
         if subset:
             results["generator/" + key] = metrics(y[subset], prob[subset])
+    # Use external reference negatives only. Other generators never enter this contrast.
+    for family in sorted(set(holdout)):
+        external = ids("external")
+        positives = [
+            i for i in external if records[i].get("generator") == family and y[i] == 1
+        ]
+        negatives = [i for i in external if y[i] == 0]
+        if positives and negatives:
+            subset = negatives + positives
+            results["unseen_vs_camera/" + family] = metrics(y[subset], prob[subset])
     for name, op in transforms().items():
         subset = test[: min(len(test), 256)] if mode != "full" else test
         changed = []
@@ -511,7 +528,7 @@ def train(
     write(out / "metrics.json", results)
     torch.save(net.cpu().state_dict(), out / "encoder.pt")
     (out / "card.md").write_text(
-        f"# {SCHEMA}\nImageNet B0 ({epochs} requested tuning epochs), logistic heads and temperature scaling. Mode {mode}. Review splits and permissions before installation. No generator attribution, verified provenance or localisation.\n"
+        f"# {SCHEMA}\n{spec['architecture']} ({epochs} requested tuning epochs), logistic heads and temperature scaling. Mode {mode}. Review splits and permissions before installation. No generator attribution, verified provenance or localisation.\n"
     )
     write(out / "checksums.json", {n: digest(out / n) for n in FILES})
     load_bundle(out, testing=True)

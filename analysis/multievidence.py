@@ -43,12 +43,15 @@ def analyse(path, progress):
     evidence["extraction_ms"] = extraction_ms
     evidence["modules"] = []
     descriptions = {
+        "clip": "Frozen CLIP ViT-B/32 representation of the full image.",
         "face": "Mean embedding of the detected face crops. Individual crop logits are exploratory.",
         "whole": "The entire image contributes, including background, clothing and objects.",
         "frequency": "FFT and DCT describe the distribution of texture across scales.",
         "noise": "Residual statistics can change with denoising and compression.",
         "patch": "Pooled local features describe texture variation across the photograph.",
     }
+    if "clip" not in heads["branches"]:
+        descriptions.pop("clip")
     for name, description in descriptions.items():
         raw = evidence["branch_logits"].get(name)
         t = spec["branch_temperature"].get(name)
@@ -89,9 +92,13 @@ def analyse(path, progress):
     return AnalysisOutcome(
         state,
         text,
-        model_version=spec["schema"] + "-" + spec["split_sha256"][:10],
+        model_version=spec["schema"] + "-" + spec["configuration_sha256"][:10],
         approach="Image evidence",
-        detector="EfficientNet-B0",
+        detector=(
+            "EfficientNet-B0 + CLIP"
+            if "clip" in heads["branches"]
+            else "EfficientNet-B0"
+        ),
         evaluation={"forensics": evidence},
         device=str(next(net.parameters()).device),
     )

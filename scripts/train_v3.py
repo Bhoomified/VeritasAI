@@ -16,6 +16,9 @@ EXPECTED = "7f5810bc96def8f7552d5b7e68d53c4786f81167d28291b21c0d90e1fca14934"
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--clip", action="store_true", help="Add frozen OpenAI CLIP ViT-B/32"
+    )
     parser.add_argument("--data", type=Path)
     parser.add_argument("--work", type=Path)
     parser.add_argument(
@@ -100,6 +103,7 @@ def main():
             amp=gpu,
             stage=args.stage,
             cap=args.cap,
+            clip=args.clip,
         )
     except torch.cuda.OutOfMemoryError:
         sys.exit(

@@ -56,7 +56,7 @@ def active_image_model():
         try:
             spec, heads, net = deployed()
             results=json.loads((Path(settings.VERITAS_MODEL_DIR)/"metrics.json").read_text())
-            return {"available": True, "multi": True, "version": spec["schema"]+"-"+spec["split_sha256"][:10],
+            return {"available": True, "multi": True, "version": spec["schema"]+"-"+spec["configuration_sha256"][:10],
                     "results":results,"device":str(next(net.parameters()).device),
                     "legacy":legacy_available(),
                     "branches": list(heads["branches"]), "labels": spec["labels"],

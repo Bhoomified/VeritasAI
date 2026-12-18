@@ -36,3 +36,13 @@ On Windows the equivalent commands are `scripts\college_gpu.bat images runs\chec
 Smoke verifies wiring only. Balanced runs three tuning epochs. Full uses all images, 15 epochs and additional ablations. Use a new work folder for each different experiment. Add --holdout NAME before training for an excluded generator or dataset. To inspect early stages use --stage prepare, tune or features, followed by --stage all in the same work folder. Reuse identical arguments to resume from cached features or the last completed epoch. Lower --batch to 4 after memory errors. Keep the work folder outside images. The folder cache can be removed after export if no resume is needed.
 
 A successful release gate writes VeritasAI_Trained_Models.zip in the work folder. Check status.json in veritasai_outputs and keep the printed SHA-256 separately. Copy the ZIP to your Mac. Follow [installation](MODEL_INSTALLATION.md). If calibration fails, retain the metrics as research only. Never upload private images, cached embeddings or credentials to GitHub.
+
+## Combined B0 and CLIP experiment
+
+After the CUDA check, use a directory named images with multiple approved generator families and external camera references. Follow the [holdout protocol](KAGGLE_TRAINING_GUIDE.md#clip-and-unseen-generators). Replace Midjourney with the exact name in your dataset.
+
+```sh
+python -u scripts/train_v3.py --data images --work runs/clip-fold1 --mode balanced --batch 8 --require-cuda --clip --holdout Midjourney
+```
+
+If the model host is unavailable, set VERITAS_CLIP_WEIGHTS to the official ViT-B-32.pt path before training. In PowerShell use `$env:VERITAS_CLIP_WEIGHTS="C:\models\ViT-B-32.pt"`. On Linux use `export VERITAS_CLIP_WEIGHTS=/path/to/ViT-B-32.pt`. Omit --clip and choose a different work directory to compare B0 on the same split.

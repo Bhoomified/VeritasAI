@@ -47,10 +47,14 @@ To preview notifications, enable updates and save preferences on the dashboard. 
 
 ## Architecture
 
+The [Kaggle notebook](notebooks/VeritasAI_Complete_Training_Kaggle.ipynb) enables a separate CLIP branch. Follow the [unseen generator protocol](docs/KAGGLE_TRAINING_GUIDE.md#clip-and-unseen-generators) or use the [college GPU commands](docs/COLLEGE_GPU.md). Published portrait results cover the earlier B0 pipeline only.
+
 ```mermaid
 flowchart TD
     U[Signed-in upload] --> D{Django file checks}
     D -->|Detailed image| B[Full scene, faces, FFT, residuals and patches]
+    B --> CL[Optional frozen CLIP ViT-B/32 full image]
+    CL --> L
     B --> L[Logistic fusion and temperature scaling]
     L -->|Insufficient or conflicting evidence| R
     L -->|Supported decision| S
