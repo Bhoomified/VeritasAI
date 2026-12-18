@@ -14,7 +14,7 @@ from torchvision.models import efficientnet_b0
 
 from .v3_data import LABELS
 
-SCHEMA = "veritas-image-v3-b0-224-jpeg90-fft64-r1"
+SCHEMA = "veritas-image-v3-b0-224-jpeg90-fft64-r2"
 FILES = {"manifest.json", "encoder.pt", "heads.json", "metrics.json", "card.md"}
 LOCK = threading.RLock()
 
@@ -34,6 +34,19 @@ def signal(tile):
         lap.var(),
         (r[:, 1:] * r[:, :-1]).mean(),
     ]
+    z = (r - r.mean()) / (r.std() + 1e-6)
+    local = r.reshape(8, 8, 8, 8).std(axis=(1, 3))
+    hist = np.histogram(np.clip(r, -32, 32), bins=32, range=(-32, 32))[0] / r.size
+    noise.extend(
+        [
+            local.mean(),
+            local.std(),
+            np.mean(z**3),
+            np.mean(z**4) - 3,
+            -np.sum(hist * np.log(hist + 1e-12)),
+            (r[1:] * r[:-1]).mean(),
+        ]
+    )
     f = np.log1p(
         abs(
             np.fft.fftshift(
@@ -67,7 +80,29 @@ def signal(tile):
     return np.asarray(freq), np.asarray(noise), f, r
 
 
-def views(image):
+def patches(width, height, sizes=(128, 224, 256), stride=0.65, limit=15):
+    """Spread a bounded grid over original pixels, including the far edge."""
+    if limit < 1 or not 0 < stride <= 1 or not sizes or min(sizes) < 1:
+        raise ValueError("Invalid patch configuration")
+    levels = sorted({min(width, height, n) for n in sizes})
+    grids = []
+    for n in levels:
+
+        def starts(dim):
+            count = min(limit, 1 + int(np.ceil((dim - n) / max(1, n * stride))))
+            return np.linspace(0, dim - n, count, dtype=int)
+
+        grid = [(int(x), int(y), n, n) for y in starts(height) for x in starts(width)]
+        grids.append(
+            [
+                grid[i]
+                for i in np.linspace(0, len(grid) - 1, min(limit, len(grid)), dtype=int)
+            ]
+        )
+    return [grid[i] for i in range(limit) for grid in grids if i < len(grid)][:limit]
+
+
+def views(image, face_margin=1.25):
     h, w = image.shape[:2]
     # All classes get the same resampling and compression.
     small = cv2.resize(image, (224, 224), interpolation=cv2.INTER_AREA)
@@ -91,6 +126,15 @@ def views(image):
         for t in np.split(row, n, axis=1)
     ]
     local = np.stack([np.r_[f, r] for f, r, _, _ in tiles])
+    # Native-resolution windows supplement the codec-matched common grid.
+    windows = patches(w, h)
+    original = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    native = [signal(original[y : y + d, x : x + c]) for x, y, c, d in windows]
+    native_features = np.stack([np.r_[f, r] for f, r, _, _ in native])
+    color = small.astype(np.float32)
+    color -= cv2.GaussianBlur(color, (5, 5), 1)
+    color /= color.std(axis=(0, 1)) + 1e-6
+    noise = np.r_[noise, (color * np.roll(color, 1, axis=2)).mean(axis=(0, 1))]
     boxes = []
     if hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data"):
         detector = cv2.CascadeClassifier(
@@ -99,12 +143,26 @@ def views(image):
         boxes = sorted(
             detector.detectMultiScale(a, 1.1, 5, minSize=(32, 32)), key=lambda b: -b[2]
         )[:4]
-    crops = [small[y : y + d, x : x + c] for x, y, c, d in boxes]
+    crops, coords = [], []
+    for x, y, c, d in boxes:
+        pad = max(0, (face_margin - 1) / 2)
+        left, top = max(0, int((x - pad * c) * w / 224)), max(
+            0, int((y - pad * d) * h / 224)
+        )
+        right, bottom = min(w, int(np.ceil((x + (1 + pad) * c) * w / 224))), min(
+            h, int(np.ceil((y + (1 + pad) * d) * h / 224))
+        )
+        coords.append([left, top, right - left, bottom - top])
+        crops.append(image[top:bottom, left:right])
     blur = float(cv2.Laplacian(a, cv2.CV_32F).var())
     info = dict(
         width=w,
         height=h,
         faces=len(crops),
+        face_boxes=coords,
+        exposure_clipped=round(float(((original <= 3) | (original >= 252)).mean()), 4),
+        patch_boxes=windows,
+        patch_strength=[round(float(v), 3) for v in native_features[:, len(freq)]],
         face_available=hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data"),
         blur=round(blur, 2),
         residual_sd=round(float(noise[0]), 3),
@@ -117,7 +175,13 @@ def views(image):
         dict(
             frequency=freq,
             noise=noise,
-            patch=np.r_[local.mean(0), local.std(0), local.max(0)],
+            patch=np.r_[
+                local.mean(0),
+                local.std(0),
+                local.max(0),
+                native_features.mean(0),
+                np.sort(native_features, axis=0)[-3:].mean(0),
+            ],
         ),
         info,
     )
@@ -143,8 +207,8 @@ def tensors(crops, device):
 
 
 @torch.inference_mode()
-def features(model, images, batch=16, amp=False):
-    items = [views(x) for x in images]
+def features(model, images, batch=16, amp=False, face_head=None, face_margin=1.25):
+    items = [views(x, face_margin) for x in images]
     crops = [v for group, _, _ in items for v in group]
     dev = next(model.parameters()).device
     chunks = []
@@ -167,6 +231,8 @@ def features(model, images, batch=16, amp=False):
         faces = [next(vectors) for _ in group[1:]]
         if faces:
             values["face"] = np.mean(faces, axis=0)
+            if face_head:
+                info["face_logits"] = logits(face_head, faces).tolist()
     return [(values, info) for _, values, info in items]
 
 
@@ -182,13 +248,18 @@ def logits(head, x):
 
 def component(heads, values, k):
     return {
-        name: logits(h, values[name]) if name in values else np.zeros(k)
+        name: logits(h, values[name]) if name in values else None
         for name, h in heads.items()
     }
 
 
 def stack(parts):
-    return np.concatenate([np.r_[z, float(np.any(z))] for z in parts.values()])
+    # A missing modality has a zero feature vector and explicit presence bit.
+    # It never participates as a prediction in a vote or probability average.
+    k = len(next(z for z in parts.values() if z is not None))
+    return np.concatenate(
+        [np.r_[z, 1.0] if z is not None else np.zeros(k + 1) for z in parts.values()]
+    )
 
 
 def decide(spec, heads, values, info):
@@ -215,6 +286,10 @@ def decide(spec, heads, values, info):
         category="inconclusive" if reasons else labels[top],
         reasons=reasons,
         votes=votes,
+        entropy=float(-np.sum(scores * np.log(scores + 1e-12))),
+        branch_logits={
+            n: z.tolist() if z is not None else None for n, z in parts.items()
+        },
         scores=dict(zip(labels, scores.tolist())),
         **info,
     )
@@ -237,7 +312,19 @@ def load_bundle(folder, device="cpu", testing=False):
         spec["mode"] not in ("balanced", "full") or spec["eligible"] is not True
     ):
         raise ValueError("Research only")
+    config = spec["configuration"]
+    if (
+        hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
+        != spec["configuration_sha256"]
+        or config["split"] != spec["split_sha256"]
+        or spec["mode"] != config["mode"]
+        or spec["input_rgb"] != [224, 224, 3]
+        or not 1 <= config["face_margin"] <= 2
+    ):
+        raise ValueError("Configuration mismatch")
     heads = json.loads((root / "heads.json").read_text())
+    if list(heads["branches"]) != spec["feature_order"]:
+        raise ValueError("Feature order mismatch")
     report = json.loads((root / "metrics.json").read_text())["fusion"]
     if (
         report["n"] < 1
@@ -273,7 +360,24 @@ def cached(path, checksum, device):
     return load_bundle(path, device)
 
 
+def resolve_device(device):
+    if device not in {"auto", "cuda", "mps", "cpu"}:
+        raise ValueError("Unknown device")
+    if device in {"auto", "cuda"} and torch.cuda.is_available():
+        return "cuda"
+    if device in {"auto", "mps"} and torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
 def active(folder, device="cpu"):
     with LOCK:
         root = Path(folder).resolve(strict=True)
-        return cached(str(root), digest(root / "checksums.json"), device)
+        key = digest(root / "checksums.json")
+        selected = resolve_device(device)
+        try:
+            return cached(str(root), key, selected)
+        except (RuntimeError, NotImplementedError):
+            if selected == "cpu":
+                raise
+            return cached(str(root), key, "cpu")

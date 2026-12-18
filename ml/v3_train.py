@@ -68,6 +68,27 @@ def metrics(y, p):
         brier=float(np.mean(((p - np.eye(k)[y]) ** 2).sum(1)) / (2 if k == 2 else 1)),
         nll=M.log_loss(y, p, labels=list(range(k))),
     )
+    truth = y != 0
+    m.update(
+        roc_auc=None,
+        pr_auc=None,
+        fnr=float(np.mean(pred[truth] == 0)) if truth.any() else None,
+        fpr=float(np.mean(pred[~truth] != 0)) if (~truth).any() else None,
+    )
+    if k == 2:
+        m.update(
+            precision=m["classes"]["1"]["precision"] if (pred == 1).any() else None,
+            recall=m["classes"]["1"]["recall"] if truth.any() else None,
+            f1=(
+                m["classes"]["1"]["f1-score"]
+                if truth.any() or (pred == 1).any()
+                else None
+            ),
+        )
+    if len(set(y)) < k:
+        m["undefined"] = (
+            "One or more classes absent. AUC and rates without a denominator are unavailable."
+        )
     if len(set(y)) == k:
         m["roc_auc"] = M.roc_auc_score(y, p[:, 1] if k == 2 else p, multi_class="ovr")
         if k == 2:
@@ -111,7 +132,7 @@ def plots(y, p, out):
     plt.close(fig)
 
 
-def tune(net, records, y, epochs, batch, seed, folder, patience):
+def tune(net, records, y, epochs, batch, seed, folder, patience, face_margin):
     """Transfer on train groups only. Neither the stack nor its calibration sees fitted validation examples."""
     from sklearn.model_selection import GroupShuffleSplit
     from .v3 import views, tensors
@@ -157,7 +178,7 @@ def tune(net, records, y, epochs, batch, seed, folder, patience):
             for offset in range(0, len(order), batch):
                 images, targets = [], []
                 for i in order[offset : offset + batch]:
-                    crops = views(rgb(records[i]["path"]))[0]
+                    crops = views(rgb(records[i]["path"]), face_margin)[0]
                     for x in crops:
                         if training and rng.random() < 0.5:
                             x = x[:, ::-1]
@@ -213,7 +234,18 @@ def train(
     amp=False,
     epochs=0,
     patience=4,
+    face_margin=1.25,
+    cap=None,
+    stage="all",
 ):
+    if (
+        batch < 1
+        or epochs < 0
+        or patience < 1
+        or not 1 <= face_margin <= 2
+        or stage not in {"all", "prepare", "tune", "features"}
+    ):
+        raise ValueError("Invalid training configuration")
     start = time.monotonic()
     work = Path(work)
     cache = work / "cache" / SCHEMA / ("amp" if amp else "fp32")
@@ -224,11 +256,14 @@ def train(
     target = work / (
         "Smoke_ONLY.zip" if mode == "smoke" else "VeritasAI_Trained_Models.zip"
     )
-    target.unlink(missing_ok=True)
+    if target.exists():
+        raise FileExistsError(
+            f"Preserve {target}. Choose a new work folder or move the previous archive first."
+        )
     records = prepare(
         discover(root),
         seed,
-        {"smoke": 32, "balanced": 1500, "full": None}[mode],
+        32 if mode == "smoke" else (cap or {"balanced": 1500, "full": None}[mode]),
         holdout,
     )
     labels = LABELS[: len(set(r["label"] for r in records))]
@@ -252,9 +287,12 @@ def train(
         for r in records
     ]
     for item, row in zip(summary, records):
-        item["generator"] = row.get("generator", "")
+        for field in ("generator", "manipulation_type", "generator_version"):
+            item[field] = row.get(field, "") or ""
     write(out / "splits.json", summary)
     print(Counter((r["split"], r["label"], r["codec"]) for r in records))
+    if stage == "prepare":
+        return out
     device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.manual_seed(seed)
     try:
@@ -264,6 +302,11 @@ def train(
             "EfficientNet-B0 weights required. Enable Kaggle internet or populate the torchvision cache."
         ) from exc
     cfg = dict(
+        face_margin=face_margin,
+        source={
+            name: digest(Path(__file__).with_name(name))
+            for name in ("v3.py", "v3_data.py", "v3_train.py", "v3_eval.py")
+        },
         seed=seed,
         batch=batch,
         mode=mode,
@@ -278,15 +321,25 @@ def train(
     cache = cache / key
     cache.mkdir(parents=True, exist_ok=True)
     if epochs:
-        cache = cache / tune(net, records, y, epochs, batch, seed, cache, patience)
+        cache = cache / tune(
+            net, records, y, epochs, batch, seed, cache, patience, face_margin
+        )
         cache.mkdir(exist_ok=True)
+    if stage == "tune":
+        return out
     data = []
     for offset in range(0, len(records), batch):
         rows = records[offset : offset + batch]
         paths = [cache / (r["sha"] + ".json") for r in rows]
         missing = [(r, p) for r, p in zip(rows, paths) if not p.exists()]
         if missing:
-            vals = features(net, [rgb(r["path"]) for r, _ in missing], batch, amp)
+            vals = features(
+                net,
+                [rgb(r["path"]) for r, _ in missing],
+                batch,
+                amp,
+                face_margin=face_margin,
+            )
             for (_, p), (v, info) in zip(missing, vals):
                 tmp = p.with_suffix(".tmp")
                 write(tmp, [{n: x.tolist() for n, x in v.items()}, info])
@@ -294,6 +347,9 @@ def train(
         data.extend(json.loads(p.read_text()) for p in paths)
         if offset % (batch * 25) == 0:
             print("Cached", offset + len(rows), "/", len(records))
+
+    if stage == "features":
+        return out
 
     def ids(part):
         return [i for i, r in enumerate(records) if r["split"] == part]
@@ -310,7 +366,7 @@ def train(
     raw = logits(heads["fusion"], z)
     c = ids("calibration")
 
-    def temp(a):
+    def temp(a, c=c):
         return float(
             minimize_scalar(
                 lambda t: M.log_loss(y[c], softmax(a[c] / t, axis=1)),
@@ -334,6 +390,18 @@ def train(
     )
     spec = dict(
         schema=SCHEMA,
+        architecture="ImageNet EfficientNet-B0, standardized logistic heads, logistic stack",
+        input_rgb=[224, 224, 3],
+        feature_order=list(branches),
+        device=device,
+        preprocessing={
+            "face_margin": face_margin,
+            "jpeg": 90,
+            "patch_sizes": [128, 224, 256],
+        },
+        calibration="temperature",
+        limitations=["Domain dependent", "No mask or generator identification"],
+        parameters=sum(p.numel() for p in net.parameters()),
         configuration=cfg,
         configuration_sha256=key,
         labels=labels,
@@ -358,13 +426,18 @@ def train(
         "uncalibrated": metrics(y[test], softmax(raw[test], axis=1)),
     }
     votes = []
+    spec["branch_temperature"] = {}
     for n in branches:
-        a = np.array([s[n] for s in scores])
-        q = softmax(a / temp(a), axis=1)
-        usable = [i for i in test if n in data[i][0]]
-        if usable:
-            results[n] = metrics(y[usable], q[usable])
-        votes.append(q)
+        valid = [i for i in c if scores[i][n] is not None]
+        a = np.array([s[n] if s[n] is not None else np.zeros(k) for s in scores])
+        usable = [i for i in test if scores[i][n] is not None]
+        if len(set(y[valid])) == k:
+            spec["branch_temperature"][n] = temp(a, valid)
+            q = softmax(a / spec["branch_temperature"][n], axis=1)
+            if usable:
+                results[n] = metrics(y[usable], q[usable])
+            q[[i for i, s in enumerate(scores) if s[n] is None]] = np.nan
+            votes.append(q)
         if mode == "full":
             reduced = np.stack(
                 [stack({name: v for name, v in s.items() if name != n}) for s in scores]
@@ -373,16 +446,33 @@ def train(
             results["without_" + n] = metrics(
                 y[test], softmax(alt[test] / temp(alt), axis=1)
             )
-    results["mean"] = metrics(y[test], np.mean(votes, axis=0)[test])
+    results["mean"] = metrics(y[test], np.nanmean(votes, axis=0)[test])
     picks = [
         i for i in test if decide(spec, heads, *data[i])["category"] != "inconclusive"
     ]
     results["fusion"].update(
         coverage=len(picks) / len(test),
-        selective_accuracy=float(np.mean(y[picks] == prob[picks].argmax(1)))
-        if picks
-        else None,
+        selective_accuracy=(
+            float(np.mean(y[picks] == prob[picks].argmax(1))) if picks else None
+        ),
     )
+    results["fusion"].update(
+        abstention=1 - len(picks) / len(test),
+        selective_risk=1 - results["fusion"]["selective_accuracy"] if picks else None,
+    )
+    from .v3_eval import diagnostics, transforms
+
+    for r, (_, info) in zip(records, data):
+        r["quality"] = "poor" if info["poor"] else "usable"
+    diagnostics(records, test, c, y, prob, results, out, seed)
+    if mode == "full":
+        for subset in [("face", "whole"), ("face", "frequency"), ("whole", "noise")]:
+            if set(subset) <= branches.keys():
+                reduced = np.stack([stack({n: s[n] for n in subset}) for s in scores])
+                alt = logits(fit(reduced[f], y[f]), reduced)
+                results["+".join(subset)] = metrics(
+                    y[test], softmax(alt[test] / temp(alt), axis=1)
+                )
     for source in sorted(set(r["dataset"] for r in records)):
         for part in ("test", "external"):
             subset = [i for i in ids(part) if records[i]["dataset"] == source]
@@ -392,16 +482,15 @@ def train(
         subset = [i for i in ids("external") if records[i].get("generator") == key]
         if subset:
             results["generator/" + key] = metrics(y[subset], prob[subset])
-    for name, op in {
-        "jpeg60": lambda a: cv2.imdecode(cv2.imencode(".jpg", a, [1, 60])[1], 1),
-        "blur": lambda a: cv2.GaussianBlur(a, (7, 7), 2),
-        "resize": lambda a: cv2.resize(a, (128, 128)),
-    }.items():
+    for name, op in transforms().items():
         subset = test[: min(len(test), 256)] if mode != "full" else test
         changed = []
         for j in range(0, len(subset), batch):
             for v, _ in features(
-                net, [op(rgb(records[i]["path"])) for i in subset[j : j + batch]], batch
+                net,
+                [op(rgb(records[i]["path"])) for i in subset[j : j + batch]],
+                batch,
+                face_margin=face_margin,
             ):
                 changed.append(stack(component(branches, v, k)))
         results[name] = metrics(
@@ -413,6 +502,10 @@ def train(
         w.writerow(["method", "n", "accuracy", "macro_f1", "ece"])
         for n, r in results.items():
             w.writerow([n, r["n"], r["accuracy"], r["macro_f1"], r["ece"]])
+    spec["elapsed_seconds"] = time.monotonic() - start
+    spec["peak_cuda_bytes"] = (
+        torch.cuda.max_memory_allocated() if device == "cuda" else None
+    )
     write(out / "manifest.json", spec)
     write(out / "heads.json", heads)
     write(out / "metrics.json", results)

@@ -29,6 +29,20 @@ def discover(root):
         for f in manifests:
             with f.open(encoding="utf-8-sig") as fh:
                 for r in csv.DictReader(fh):
+                    r["path"] = r.get("path") or r.get("file_path")
+                    r["identity"] = r.get("identity") or r.get("identity_id")
+                    label = r.get("label") or r.get("class_label")
+                    r["label"] = {
+                        "real": "camera",
+                        "ai_generated": "generated",
+                        "ai_edited": "edited",
+                    }.get(label, label)
+                    if not r["path"] or str(r.get("consent_status", "")).lower() in {
+                        "denied",
+                        "withdrawn",
+                        "rejected",
+                    }:
+                        raise ValueError("Missing path or permission denied")
                     p = (f.parent / r["path"]).resolve()
                     if (
                         not p.is_relative_to(root)
@@ -45,9 +59,29 @@ def discover(root):
                 ".png",
                 ".webp",
             } and p.resolve().is_relative_to(root):
+                family_map = {
+                    "real": "camera",
+                    "ai_generated": "generated",
+                    "ai_edited": "edited",
+                }
+                # Never read masks, manifests or metadata as photos.
+                dirs = p.relative_to(root).parts[:-1]
+                if set(dirs) & {"masks", "metadata", "manifests"}:
+                    continue
                 if p.parent.name in LABELS:
                     yield dict(
                         path=str(p), label=p.parent.name, dataset=p.parent.parent.name
+                    )
+                elif any(n in family_map for n in dirs):
+                    idx = next(i for i, n in enumerate(dirs) if n in family_map)
+                    label = family_map[dirs[idx]]
+                    family = dirs[idx + 1] if len(dirs) > idx + 1 else ""
+                    yield dict(
+                        path=str(p),
+                        label=label,
+                        dataset=dirs[idx - 1] if idx else root.name,
+                        generator=family if label == "generated" else "",
+                        manipulation_type=family if label == "edited" else "",
                     )
                 elif p.parent.name in {"nature", "ai"} and p.parent.parent.name in {
                     "train",
@@ -87,8 +121,21 @@ def prepare(rows, seed=42, cap=None, holdout=()):
     buckets = defaultdict(list)
     valid = []
     for r in rows:
+        split = r.get("split") or ""
+        if split not in (
+            "",
+            "train",
+            "test",
+            "external",
+            "val",
+            "validation",
+            "calibration",
+            "fusion",
+        ):
+            raise ValueError("Unknown explicit split")
         forced = bool(
-            r.get("holdout") == "1"
+            split in {"test", "val", "external", "validation", "calibration", "fusion"}
+            or str(r.get("holdout", "")).lower() in {"1", "yes", "true"}
             or r["dataset"] in holdout
             or r.get("generator") in holdout
         )
@@ -98,9 +145,14 @@ def prepare(rows, seed=42, cap=None, holdout=()):
         p = Path(r["path"])
         x = rgb(p)
         h = hashlib.sha256(p.read_bytes()).hexdigest()
+        if r.get("image_hash") and h != r["image_hash"].lower():
+            raise ValueError("Image hash mismatch")
         if h in seen and seen[h]["label"] != r["label"]:
             raise ValueError("Conflicting duplicate labels")
         links = [k + ":" + r[k] for k in ("identity", "pair", "source_id") if r.get(k)]
+        links.extend(
+            "photo:" + r[k] for k in ("image_id", "original_image_id") if r.get(k)
+        )
         for link in links:
             parent[find(link)] = find(h)
         if h in seen:
