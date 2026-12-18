@@ -1,0 +1,210 @@
+{
+  "source": "https://github.com/bhunakit/HeadshotClassification.git",
+  "revision": "d9c8a26912a5a1f866855801ac319f365855b8ee",
+  "split_digest": "fb5675b20317656d28d101bab0eb40006703e418491e6d5cf648b9048e6c2c2f",
+  "splits": {
+    "train": {
+      "real": 1434,
+      "generated": 1491
+    },
+    "val": {
+      "real": 239,
+      "generated": 248
+    },
+    "calibration": {
+      "real": 239,
+      "generated": 248
+    },
+    "test": {
+      "real": 948,
+      "generated": 986
+    }
+  },
+  "excluded": {
+    "near_duplicate": 15,
+    "no_face": 152
+  },
+  "seed": 42,
+  "device": "cpu",
+  "torch": "2.8.0+cpu",
+  "opencv": "4.14.0",
+  "selected_by_validation": "fine_tuned",
+  "history": [
+    {
+      "stage": "baseline",
+      "epoch": 1,
+      "loss": 0.5475651459001069,
+      "val_auc": 0.8463355378593602
+    },
+    {
+      "stage": "baseline",
+      "epoch": 2,
+      "loss": 0.44921324118589745,
+      "val_auc": 0.8637636658118505
+    },
+    {
+      "stage": "baseline",
+      "epoch": 3,
+      "loss": 0.41487667768429487,
+      "val_auc": 0.8760460251046026
+    },
+    {
+      "stage": "baseline",
+      "epoch": 4,
+      "loss": 0.39805947849893164,
+      "val_auc": 0.8793865568902686
+    },
+    {
+      "stage": "baseline",
+      "epoch": 5,
+      "loss": 0.37644522903311967,
+      "val_auc": 0.8831826157376164
+    },
+    {
+      "stage": "baseline",
+      "epoch": 6,
+      "loss": 0.3604203809428419,
+      "val_auc": 0.8875691726278849
+    },
+    {
+      "stage": "fine_tuned",
+      "epoch": 1,
+      "loss": 0.35817937867254274,
+      "val_auc": 0.9044236739101095
+    },
+    {
+      "stage": "fine_tuned",
+      "epoch": 2,
+      "loss": 0.281991937099359,
+      "val_auc": 0.9124544472938318
+    },
+    {
+      "stage": "fine_tuned",
+      "epoch": 3,
+      "loss": 0.23074917785122864,
+      "val_auc": 0.9215481171548117
+    },
+    {
+      "stage": "fine_tuned",
+      "epoch": 4,
+      "loss": 0.18750269180689103,
+      "val_auc": 0.9191017681198542
+    },
+    {
+      "stage": "fine_tuned",
+      "epoch": 5,
+      "loss": 0.14784758738982373,
+      "val_auc": 0.9303549736806587
+    }
+  ],
+  "models": {
+    "baseline": {
+      "epoch": 6,
+      "val_auc": 0.8875691726278849,
+      "calibration": {
+        "method": "platt",
+        "split": "val",
+        "subset": "calibration",
+        "a": 1.044647894517266,
+        "b": -0.21778823465292768,
+        "threshold": 0.4251304606470039,
+        "band": 0.29
+      },
+      "calibration_policy": {
+        "coverage": 0.5420944558521561,
+        "abstention_rate": 0.4579055441478439,
+        "selective_risk": 0.09848484848484848,
+        "band": 0.29,
+        "threshold": 0.4251304606470039
+      },
+      "test": {
+        "n": 1934,
+        "n_real": 948,
+        "n_fake": 986,
+        "threshold": 0.4251304606470039,
+        "accuracy": 0.796794208893485,
+        "balanced_accuracy": 0.7952826918633014,
+        "precision": 0.7630878438331854,
+        "recall": 0.8722109533468559,
+        "sensitivity": 0.8722109533468559,
+        "specificity": 0.7183544303797469,
+        "fpr": 0.28164556962025317,
+        "fnr": 0.12778904665314403,
+        "f1": 0.8140085186938003,
+        "confusion": {
+          "tn": 681,
+          "fp": 267,
+          "fn": 126,
+          "tp": 860
+        },
+        "roc_auc": 0.8896652288152276,
+        "pr_auc": 0.8964009151239682,
+        "eer": 0.18562619286038293,
+        "ece": 0.04400699469283649,
+        "brier": 0.1347941465328278,
+        "policy": {
+          "coverage": 0.56153050672182,
+          "abstention_rate": 0.43846949327817997,
+          "selective_risk": 0.09300184162062615,
+          "band": 0.29,
+          "threshold": 0.4251304606470039
+        }
+      },
+      "checkpoint_sha256": "7b75a8c7e199785b1282fee53870083f7296411e7c91e15cd83b74264b7e3bab"
+    },
+    "fine_tuned": {
+      "epoch": 5,
+      "val_auc": 0.9303549736806587,
+      "calibration": {
+        "method": "platt",
+        "split": "val",
+        "subset": "calibration",
+        "a": 0.6670010097024777,
+        "b": -0.004933135476605583,
+        "threshold": 0.5685779480505385,
+        "band": 0.19
+      },
+      "calibration_policy": {
+        "coverage": 0.7885010266940452,
+        "abstention_rate": 0.2114989733059548,
+        "selective_risk": 0.09895833333333333,
+        "band": 0.19,
+        "threshold": 0.5685779480505385
+      },
+      "test": {
+        "n": 1934,
+        "n_real": 948,
+        "n_fake": 986,
+        "threshold": 0.5685779480505385,
+        "accuracy": 0.859358841778697,
+        "balanced_accuracy": 0.859833020942991,
+        "precision": 0.8822269807280514,
+        "recall": 0.8356997971602435,
+        "sensitivity": 0.8356997971602435,
+        "specificity": 0.8839662447257384,
+        "fpr": 0.1160337552742616,
+        "fnr": 0.1643002028397566,
+        "f1": 0.8583333333333333,
+        "confusion": {
+          "tn": 838,
+          "fp": 110,
+          "fn": 162,
+          "tp": 824
+        },
+        "roc_auc": 0.9338117612824264,
+        "pr_auc": 0.9398586855099471,
+        "eer": 0.13702381869378044,
+        "ece": 0.032045234531717696,
+        "brier": 0.10266247877379372,
+        "policy": {
+          "coverage": 0.8035160289555325,
+          "abstention_rate": 0.19648397104446746,
+          "selective_risk": 0.08429858429858429,
+          "band": 0.19,
+          "threshold": 0.5685779480505385
+        }
+      },
+      "checkpoint_sha256": "b331f1aad4888e45fb200aa60e6e51c189da25526c8cc97ab4e31a1e4b9b753e"
+    }
+  }
+}

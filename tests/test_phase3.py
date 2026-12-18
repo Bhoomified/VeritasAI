@@ -38,6 +38,18 @@ class MultimediaTests(TestCase):
         res = self.client.post("/upload/", {"video": f}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
         self.assertEqual(res.status_code, code, res.content)
 
+    @override_settings(MODEL_CHECKPOINT_PATH="", IMAGE_CHECKPOINT_PATH=__file__)
+    def test_portrait_only_status(self):
+        ck = dict(model_version="portrait-test", detector="haar",
+                  calibration=dict(threshold=.48, band=.23), metrics={"test": {"roc_auc": .92}})
+        with patch("ml.image.load_image_model", return_value=(None, ck)), patch("ml.image.image_cropper"):
+            self.assertContains(self.client.get("/"), "Portrait detector online")
+            self.assertContains(self.client.get("/dashboard/"), "portrait-test")
+            self.assertContains(self.client.get("/upload/"), "Portrait detector ready")
+            self.assertContains(self.client.get("/research/"), "0.9200")
+        with override_settings(IMAGE_CHECKPOINT_PATH=""):
+            self.assertContains(self.client.get("/upload/"), "Model Unavailable")
+
     def test_images_and_report_privacy(self):
         for fmt in ["PNG", "JPEG"]:
             self.submit(upload(fmt))
@@ -147,6 +159,7 @@ class MultimediaTests(TestCase):
             face.return_value = None
             self.assertEqual(analyse_image("", __file__, str).state, ResultState.INSUFFICIENT_FACES)
             face.return_value = torch.zeros(3, 224, 224)
+            self.assertEqual(crop.call_args.kwargs["config"].detector, "haar")
             outcome = analyse_image("", __file__, str)
             self.assertEqual((outcome.state, outcome.probability_fake), (ResultState.INCONCLUSIVE, .5))
 

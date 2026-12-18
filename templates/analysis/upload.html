@@ -4,10 +4,14 @@
 <div class="page-head"><div><div class="eyebrow">New analysis</div><h1>Upload an image or video</h1>
   <p>{{ formats|join:", " }} · images {{ max_image_mb }} MB · videos {{ max_upload_size_mb }} MB · {{ quota }} uploads per hour</p></div></div>
 
-{% if not model.available %}
-<div class="notice warn"><svg class="icon"><use href="#i-cpu-off"/></svg><div><strong>No validated video detector is deployed.</strong>
-  You can still upload a video. Images need a separate trained facial detector. The server validates the file, but the analysis stops at the first stage with
-  <em>Model Unavailable</em>. No authenticity result is shown without a trained, evaluated checkpoint.</div></div>
+{% if image_model.available %}
+<div class="notice"><svg class="icon"><use href="#i-shield-check"/></svg><div><strong>Portrait detector ready.</strong>
+  Choose a JPG or PNG with one clear face. Only the largest detected face is analysed.
+  {% if not model.available %}Video scoring is offline.{% endif %}</div></div>
+{% elif model.available %}
+<div class="notice warn">Video detector ready. Image scoring is offline.</div>
+{% else %}
+<div class="notice warn">No validated detector is deployed. Uploads will return <em>Model Unavailable</em> without an authenticity score.</div>
 {% endif %}
 
 <div class="grid g-main">
@@ -18,7 +22,7 @@
     <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-describedby="drop-help">
       <svg class="icon big" aria-hidden="true"><use href="#i-upload"/></svg>
       <div><strong>Drop an image or video here</strong> or click to choose a file</div>
-      <div id="drop-help" class="small muted">The preview below plays locally. Nothing is uploaded until you press Analyse.</div>
+      <div id="drop-help" class="small muted">Preview your file locally. Nothing is uploaded until you press Analyse.</div>
       {{ form.video }}
     </div>
     {% if form.video.errors %}<ul class="errorlist">{% for e in form.video.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
@@ -43,9 +47,9 @@
       <ol class="stepper">
         <li><span class="ix">1</span>Server checks size, extension and file signature</li>
         <li><span class="ix">2</span>One image or 16 sampled video frames</li>
-        <li><span class="ix">3</span>The main face is detected and tracked</li>
-        <li><span class="ix">4</span>The detector scores the face track</li>
-        <li><span class="ix">5</span>A calibrated, abstaining decision is reported</li>
+        <li><span class="ix">3</span>Locate the largest face or track a face in video</li>
+        <li><span class="ix">4</span>Score the detected face</li>
+        <li><span class="ix">5</span>Report the result or flag it for review</li>
       </ol>
     </section>
     <section class="card">
@@ -59,7 +63,7 @@
     <section class="card">
       <div class="card-head"><h3>Privacy</h3><span class="pill"><svg class="icon sm"><use href="#i-lock"/></svg>private</span></div>
       <p class="small muted">The media is stored privately, never sent to a third party, and can be deleted from the result page
-        at any time. It is deleted automatically after the retention period.</p>
+        at any time. Automatic cleanup requires a scheduled retention job.</p>
     </section>
   </aside>
 </div>

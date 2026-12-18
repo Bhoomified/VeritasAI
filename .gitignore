@@ -49,3 +49,4 @@ results/benchmarks/onnx/
 datasets_raw/
 *.part
 results/.results.lock
+.venv-demo/

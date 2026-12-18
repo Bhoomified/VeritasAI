@@ -7,7 +7,7 @@ import torch
 from torch import nn
 
 from .evaluation import apply_calibration
-from .faces import FaceCropper
+from .faces import FaceCropper, PreprocessConfig
 from .inference import AnalysisOutcome, ResultState, decide
 from .nets import Backbone
 
@@ -41,6 +41,13 @@ def load_image_model(path):
     return model.eval(), ck
 
 
+def image_cropper(ck):
+    cropper = FaceCropper(config=PreprocessConfig(detector=ck["detector"]))
+    if cropper.kind != ck["detector"]:
+        raise ValueError("Required face detector unavailable")
+    return cropper
+
+
 @torch.inference_mode()
 def analyse_image(path, checkpoint, progress):
     progress("loading_model")
@@ -49,9 +56,7 @@ def analyse_image(path, checkpoint, progress):
         return unavailable
     try:
         model, ck = load_image_model(checkpoint)
-        cropper = FaceCropper()
-        if cropper.kind != ck["detector"]:
-            return unavailable
+        cropper = image_cropper(ck)
     except Exception:
         return unavailable
     progress("extracting_faces")

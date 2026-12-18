@@ -18,7 +18,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from . import orchestrator
 from .forms import VideoUploadForm
-from .model_registry import active_model, research_summary
+from .model_registry import active_image_model, active_model, research_summary
 from .models import AnalysisRecord
 from .security import ALLOWED_EXTENSIONS, active_analyses, sha256_file, upload_quota_exceeded
 
@@ -27,12 +27,16 @@ def _owned(request, pk):
     return get_object_or_404(AnalysisRecord, pk=pk, owner=request.user)
 
 
+def _detectors():
+    return {"model": active_model(), "image_model": active_image_model()}
+
+
 def landing(request):
-    return render(request, "landing.html", {"research": research_summary(), "model": active_model()})
+    return render(request, "landing.html", {"research": research_summary(), **_detectors()})
 
 
 def research(request):
-    return render(request, "analysis/research.html", {"research": research_summary(), "model": active_model()})
+    return render(request, "analysis/research.html", {"research": research_summary(), **_detectors()})
 
 
 @login_required
@@ -43,7 +47,7 @@ def dashboard(request):
     undecided = total - active - counts.get("likely_authentic", 0) - counts.get("likely_manipulated", 0)
     return render(request, "analysis/dashboard.html", {
         "agents": activity() if request.user.is_staff else [], "recent": qs[:6], "total": total, "counts": counts, "active": active, "undecided": undecided,
-        "model": active_model(), "formats": sorted(e.lstrip(".").upper() for e in ALLOWED_EXTENSIONS),
+        **_detectors(), "formats": sorted(e.lstrip(".").upper() for e in ALLOWED_EXTENSIONS),
         "max_upload_size_mb": settings.MAX_UPLOAD_SIZE_MB,
     })
 
@@ -73,7 +77,7 @@ def upload(request):
             errs = [str(e) for errs in form.errors.values() for e in errs]
             return JsonResponse({"ok": False, "errors": errs}, status=400)
     return render(request, "analysis/upload.html", {
-        "form": form, "max_upload_size_mb": settings.MAX_UPLOAD_SIZE_MB, "model": active_model(),
+        "form": form, "max_upload_size_mb": settings.MAX_UPLOAD_SIZE_MB, **_detectors(),
         "formats": sorted(e.lstrip(".").upper() for e in ALLOWED_EXTENSIONS),
         "max_image_mb": settings.MAX_IMAGE_MB, "extensions": ",".join(sorted(ALLOWED_EXTENSIONS)), "quota": settings.UPLOADS_PER_HOUR})
 
@@ -167,7 +171,7 @@ def delete_record(request, pk):
     if record.video:
         record.video.delete(save=False)
     record.delete()
-    messages.success(request, "Analysis and uploaded video deleted.")
+    messages.success(request, "Analysis and uploaded file deleted.")
     return redirect("analysis:history")
 
 

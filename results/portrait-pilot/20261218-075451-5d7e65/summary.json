@@ -1,0 +1,60 @@
+{
+  "run": "20261218-075451-5d7e65",
+  "source": "Colab saved report and confusion matrices. Values rounded as displayed.",
+  "device": "cuda",
+  "seed": 42,
+  "models": {
+    "baseline": {
+      "test": {
+        "n": 1934,
+        "accuracy": 0.8092,
+        "confusion": {
+          "tn": 754,
+          "fp": 194,
+          "fn": 175,
+          "tp": 811
+        },
+        "roc_auc": 0.8853,
+        "pr_auc": 0.8914,
+        "precision": 0.807,
+        "recall": 0.8225,
+        "f1": 0.8147,
+        "ece": 0.036,
+        "policy": {
+          "threshold": 0.5151,
+          "band": 0.24,
+          "decided": 1207,
+          "to_review": 727,
+          "coverage": 0.6240951396070321,
+          "selective_risk": 0.10189999999999999
+        }
+      }
+    },
+    "fine_tuned": {
+      "test": {
+        "n": 1934,
+        "accuracy": 0.8490000000000001,
+        "confusion": {
+          "tn": 786,
+          "fp": 162,
+          "fn": 130,
+          "tp": 856
+        },
+        "roc_auc": 0.9279,
+        "pr_auc": 0.9333,
+        "precision": 0.8409,
+        "recall": 0.8682,
+        "f1": 0.8543,
+        "ece": 0.0295,
+        "policy": {
+          "threshold": 0.4873,
+          "band": 0.23,
+          "decided": 1435,
+          "to_review": 499,
+          "coverage": 0.7419855222337125,
+          "selective_risk": 0.0801
+        }
+      }
+    }
+  }
+}
