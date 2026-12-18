@@ -111,7 +111,109 @@ def plots(y, p, out):
     plt.close(fig)
 
 
-def train(root, work, mode="balanced", batch=16, seed=42, holdout=(), amp=False):
+def tune(net, records, y, epochs, batch, seed, folder, patience):
+    """Transfer on train groups only. Neither the stack nor its calibration sees fitted validation examples."""
+    from sklearn.model_selection import GroupShuffleSplit
+    from .v3 import views, tensors
+
+    train_ids = np.array([i for i, r in enumerate(records) if r["split"] == "train"])
+    groups = [records[i]["group"] for i in train_ids]
+    split = GroupShuffleSplit(n_splits=10, test_size=0.2, random_state=seed)
+    for a, b in split.split(train_ids, groups=groups):
+        if set(y[train_ids[a]]) == set(y[train_ids[b]]) == set(y):
+            break
+    else:
+        raise ValueError("More independent train groups required for tuning")
+    dev = next(net.parameters()).device
+    head = torch.nn.Linear(1280, len(set(y))).to(dev)
+    net.requires_grad_(False)
+    opt = torch.optim.AdamW(
+        [
+            {"params": head.parameters(), "lr": 0.001},
+            {"params": net.features[-2:].parameters(), "lr": 0.00003},
+        ]
+    )
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs)
+    state = folder / "last.pt"
+    best = folder / "best.pt"
+    start, stale, minimum = 0, 0, float("inf")
+    if state.exists():
+        saved = torch.load(state, map_location=dev, weights_only=True)
+        net.load_state_dict(saved["encoder"])
+        head.load_state_dict(saved["head"])
+        opt.load_state_dict(saved["optimizer"])
+        scheduler.load_state_dict(saved["scheduler"])
+        start, stale, minimum = saved["progress"]
+    for epoch in range(start, epochs):
+        if stale >= patience:
+            break
+        torch.manual_seed(seed + epoch)
+        net.features[-2:].requires_grad_(epoch > 0)
+        # Keep BN statistics fixed on small batches.
+        for training, indices in [(True, train_ids[a]), (False, train_ids[b])]:
+            rng = np.random.default_rng(seed + epoch)
+            total, count = 0.0, 0
+            order = rng.permutation(indices)
+            for offset in range(0, len(order), batch):
+                images, targets = [], []
+                for i in order[offset : offset + batch]:
+                    crops = views(rgb(records[i]["path"]))[0]
+                    for x in crops:
+                        if training and rng.random() < 0.5:
+                            x = x[:, ::-1]
+                        images.append(x)
+                        targets.append(y[i])
+                opt.zero_grad(set_to_none=True)
+                with torch.set_grad_enabled(training):
+                    for j in range(0, len(images), batch):
+                        out = head(net(tensors(images[j : j + batch], dev)))
+                        loss = torch.nn.functional.cross_entropy(
+                            out,
+                            torch.tensor(targets[j : j + batch], device=dev),
+                            reduction="sum",
+                        )
+                        if training:
+                            (loss / len(images)).backward()
+                        total += loss.item()
+                        count += len(out)
+                if training:
+                    opt.step()
+            value = total / count
+        scheduler.step()
+        print("Epoch", epoch + 1, "validation CE", round(value, 5))
+        if value < minimum:
+            minimum, stale = value, 0
+            torch.save(net.state_dict(), folder / "best.tmp")
+            (folder / "best.tmp").replace(best)
+        else:
+            stale += 1
+        torch.save(
+            dict(
+                encoder=net.state_dict(),
+                head=head.state_dict(),
+                optimizer=opt.state_dict(),
+                scheduler=scheduler.state_dict(),
+                progress=(epoch + 1, stale, minimum),
+            ),
+            folder / "last.tmp",
+        )
+        (folder / "last.tmp").replace(state)
+    net.load_state_dict(torch.load(best, map_location=dev, weights_only=True))
+    net.requires_grad_(False)
+    return digest(best)
+
+
+def train(
+    root,
+    work,
+    mode="balanced",
+    batch=16,
+    seed=42,
+    holdout=(),
+    amp=False,
+    epochs=0,
+    patience=4,
+):
     start = time.monotonic()
     work = Path(work)
     cache = work / "cache" / SCHEMA / ("amp" if amp else "fp32")
@@ -159,6 +261,23 @@ def train(root, work, mode="balanced", batch=16, seed=42, holdout=(), amp=False)
         raise RuntimeError(
             "EfficientNet-B0 weights required. Enable Kaggle internet or populate the torchvision cache."
         ) from exc
+    cfg = dict(
+        seed=seed,
+        batch=batch,
+        mode=mode,
+        epochs=epochs,
+        patience=patience,
+        opencv=cv2.__version__,
+        torch=str(torch.__version__),
+        amp=amp,
+        split=digest(out / "splits.json"),
+    )
+    key = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
+    cache = cache / key
+    cache.mkdir(parents=True, exist_ok=True)
+    if epochs:
+        cache = cache / tune(net, records, y, epochs, batch, seed, cache, patience)
+        cache.mkdir(exist_ok=True)
     data = []
     for offset in range(0, len(records), batch):
         rows = records[offset : offset + batch]
@@ -213,6 +332,8 @@ def train(root, work, mode="balanced", batch=16, seed=42, holdout=(), amp=False)
     )
     spec = dict(
         schema=SCHEMA,
+        configuration=cfg,
+        configuration_sha256=key,
         labels=labels,
         mode=mode,
         temperature=temperature,
@@ -295,7 +416,7 @@ def train(root, work, mode="balanced", batch=16, seed=42, holdout=(), amp=False)
     write(out / "metrics.json", results)
     torch.save(net.cpu().state_dict(), out / "encoder.pt")
     (out / "card.md").write_text(
-        f"# {SCHEMA}\nFrozen ImageNet B0, logistic heads and temperature scaling. Mode {mode}. Review splits and permissions before installation. No generator attribution, verified provenance or localisation.\n"
+        f"# {SCHEMA}\nImageNet B0 ({epochs} requested tuning epochs), logistic heads and temperature scaling. Mode {mode}. Review splits and permissions before installation. No generator attribution, verified provenance or localisation.\n"
     )
     write(out / "checksums.json", {n: digest(out / n) for n in FILES})
     load_bundle(out, testing=True)
