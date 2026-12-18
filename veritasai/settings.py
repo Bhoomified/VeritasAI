@@ -113,3 +113,7 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
     "loggers": {"veritasai": {"handlers": ["console"], "level": os.getenv("LOG_LEVEL", "INFO")}},
 }
+
+MAX_IMAGE_MB = int(os.getenv("MAX_IMAGE_MB", "12"))
+MAX_IMAGE_PIXELS = int(os.getenv("MAX_IMAGE_PIXELS", "16000000"))
+IMAGE_CHECKPOINT_PATH = os.getenv("IMAGE_CHECKPOINT_PATH", "")

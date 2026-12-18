@@ -30,6 +30,7 @@ class AnalysisRecord(models.Model):
     ]
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="analyses")
+    media_type = models.CharField(max_length=5, choices=[("video", "Video"), ("image", "Image")], default="video")
     video = models.FileField(upload_to=private_upload_path, blank=True)
     original_filename = models.CharField(max_length=255)
     file_hash = models.CharField(max_length=64, db_index=True)

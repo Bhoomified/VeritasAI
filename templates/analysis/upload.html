@@ -1,23 +1,23 @@
 {% extends "base.html" %}
 {% block title %}New analysis{% endblock %}
 {% block content %}
-<div class="page-head"><div><div class="eyebrow">New analysis</div><h1>Upload a video</h1>
-  <p>{{ formats|join:", " }} · up to {{ max_upload_size_mb }} MB · {{ quota }} uploads per hour</p></div></div>
+<div class="page-head"><div><div class="eyebrow">New analysis</div><h1>Upload an image or video</h1>
+  <p>{{ formats|join:", " }} · images {{ max_image_mb }} MB · videos {{ max_upload_size_mb }} MB · {{ quota }} uploads per hour</p></div></div>
 
 {% if not model.available %}
-<div class="notice warn"><svg class="icon"><use href="#i-cpu-off"/></svg><div><strong>No validated detector is deployed.</strong>
-  You can still upload a video. The server validates the file, but the analysis stops at the first stage with
+<div class="notice warn"><svg class="icon"><use href="#i-cpu-off"/></svg><div><strong>No validated video detector is deployed.</strong>
+  You can still upload a video. Images need a separate trained facial detector. The server validates the file, but the analysis stops at the first stage with
   <em>Model Unavailable</em>. No authenticity result is shown without a trained, evaluated checkpoint.</div></div>
 {% endif %}
 
 <div class="grid g-main">
   <form id="upload-form" class="card" method="post" enctype="multipart/form-data" action="{% url 'analysis:upload' %}"
-        data-max-mb="{{ max_upload_size_mb }}" data-ext="{{ extensions }}" novalidate>
+        data-image-mb="{{ max_image_mb }}" data-max-mb="{{ max_upload_size_mb }}" data-ext="{{ extensions }}" novalidate>
     {% csrf_token %}
     {% include "partials/form_errors.html" %}
     <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-describedby="drop-help">
       <svg class="icon big" aria-hidden="true"><use href="#i-upload"/></svg>
-      <div><strong>Drop a video here</strong> or click to choose a file</div>
+      <div><strong>Drop an image or video here</strong> or click to choose a file</div>
       <div id="drop-help" class="small muted">The preview below plays locally. Nothing is uploaded until you press Analyse.</div>
       {{ form.video }}
     </div>
@@ -26,6 +26,7 @@
 
     <div id="preview" class="preview">
       <hr class="divider">
+      <img class="player" hidden alt="Selected image">
       <video controls muted playsinline preload="metadata"></video>
       <dl id="file-meta" class="kv"></dl>
     </div>
@@ -33,7 +34,7 @@
     <hr class="divider">
     <div id="upload-progress" class="progress" hidden><div id="upload-bar"></div></div>
     <p id="upload-status" class="small muted" aria-live="polite"></p>
-    <button id="analyse-btn" class="btn primary" type="submit" disabled><svg class="icon"><use href="#i-shield-check"/></svg>Analyse video</button>
+    <button id="analyse-btn" class="btn primary" type="submit" disabled><svg class="icon"><use href="#i-shield-check"/></svg>Analyse media</button>
   </form>
 
   <aside class="stack">
@@ -41,7 +42,7 @@
       <div class="card-head"><h3>What happens next</h3></div>
       <ol class="stepper">
         <li><span class="ix">1</span>Server checks size, extension and file signature</li>
-        <li><span class="ix">2</span>16 frames are sampled across the video</li>
+        <li><span class="ix">2</span>One image or 16 sampled video frames</li>
         <li><span class="ix">3</span>The main face is detected and tracked</li>
         <li><span class="ix">4</span>The detector scores the face track</li>
         <li><span class="ix">5</span>A calibrated, abstaining decision is reported</li>
@@ -57,7 +58,7 @@
     </section>
     <section class="card">
       <div class="card-head"><h3>Privacy</h3><span class="pill"><svg class="icon sm"><use href="#i-lock"/></svg>private</span></div>
-      <p class="small muted">The video is stored privately, never sent to a third party, and can be deleted from the result page
+      <p class="small muted">The media is stored privately, never sent to a third party, and can be deleted from the result page
         at any time. It is deleted automatically after the retention period.</p>
     </section>
   </aside>

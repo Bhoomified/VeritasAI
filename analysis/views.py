@@ -69,7 +69,7 @@ def upload(request):
     return render(request, "analysis/upload.html", {
         "form": form, "max_upload_size_mb": settings.MAX_UPLOAD_SIZE_MB, "model": active_model(),
         "formats": sorted(e.lstrip(".").upper() for e in ALLOWED_EXTENSIONS),
-        "extensions": ",".join(sorted(ALLOWED_EXTENSIONS)), "quota": settings.UPLOADS_PER_HOUR})
+        "max_image_mb": settings.MAX_IMAGE_MB, "extensions": ",".join(sorted(ALLOWED_EXTENSIONS)), "quota": settings.UPLOADS_PER_HOUR})
 
 
 @login_required
@@ -146,7 +146,7 @@ def delete_video(request, pk):
         r.video.delete(save=False)
         r.video_deleted_at = timezone.now()
         r.save(update_fields=["video", "video_deleted_at", "updated_at"])
-        messages.success(request, "Uploaded video deleted. The analysis report was kept.")
+        messages.success(request, "Uploaded media deleted. The analysis report was kept.")
     return redirect("analysis:detail", pk=pk)
 
 

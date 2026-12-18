@@ -63,10 +63,17 @@
       if (!file) return;
       const ext = "." + (file.name.split(".").pop() || "").toLowerCase();
       if (allowed.length && !allowed.includes(ext)) { showError("Unsupported format " + ext + "."); btn.disabled = true; return; }
-      if (file.size > maxMb * 1024 * 1024) { showError("File is larger than " + maxMb + " MB."); btn.disabled = true; return; }
+      const image = preview.querySelector("img");
+      const still = [".jpg", ".jpeg", ".png"].includes(ext);
+      const limit = still ? Number(form.dataset.imageMb) : maxMb;
+      if (file.size > limit * 1024 * 1024) { showError("File is larger than " + limit + " MB."); btn.disabled = true; return; }
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       objectUrl = URL.createObjectURL(file);   // local preview only – nothing leaves the browser until "Analyse"
-      video.src = objectUrl;
+      video.hidden = still;
+      image.hidden = !still;
+      video.removeAttribute("src");
+      image.removeAttribute("src");
+      (still ? image : video).src = objectUrl;
       preview.classList.add("show");
       rows = [["File", file.name], ["Size", fmtBytes(file.size)], ["Type", file.type || "unknown"]];
       video.onloadedmetadata = () => {
