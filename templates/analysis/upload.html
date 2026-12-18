@@ -4,7 +4,10 @@
 <div class="page-head"><div><div class="eyebrow">New analysis</div><h1>Upload an image or video</h1>
   <p>{{ formats|join:", " }} · images {{ max_image_mb }} MB · videos {{ max_upload_size_mb }} MB · {{ quota }} uploads per hour</p></div></div>
 
-{% if image_model.available %}
+{% if image_model.multi %}
+<div class="notice"><div><strong>Whole-image analysis ready</strong>
+<p>Upload a JPEG or PNG. A face is optional. The report compares {{ image_model.branches|join:", " }} evidence. Uncertain cases go to review.</p></div></div>
+{% elif image_model.available %}
 <div class="notice"><svg class="icon"><use href="#i-shield-check"/></svg><div><strong>Portrait detector ready.</strong>
   Choose a JPG or PNG with one clear face. Only the largest detected face is analysed.
   {% if not model.available %}Video scoring is offline.{% endif %}</div></div>

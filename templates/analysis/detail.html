@@ -80,6 +80,26 @@
       {% endif %}
     </section>
 
+    {% if r.forensics %}
+    <section class="card"><div class="card-head"><h3>Class scores</h3><span class="pill">Temperature scaling</span></div>
+    {% for label,value in r.forensics.scores.items %}
+    <div class="stream-row"><span>{{ label|capfirst }}</span><meter min="0" max="1" value="{{ value }}">{{ value }}</meter><strong>{{ value|pct:1 }}</strong></div>
+    {% endfor %}
+    <p>Review below {{ r.forensics.cutoff|pct:1 }}. Quality and disagreement can also trigger review.</p>
+    {% for why in r.forensics.reasons %}<p class="notice warn">{{ why }}</p>{% endfor %}
+    </section>
+    <section class="card"><h3>Component votes</h3><div class="kv">
+    {% for name,vote in r.forensics.votes.items %}<span>{{ name|capfirst }}</span><span>{{ vote }}</span>{% endfor %}</div>
+    <p>{{ r.forensics.width }} × {{ r.forensics.height }} · Faces used for feature extraction {{ r.forensics.faces }}</p>
+    <p>High frequency share {{ r.forensics.high_frequency }} · Residual SD {{ r.forensics.residual_sd }} · Sharpness {{ r.forensics.blur }}</p>
+    <details><summary>Local residual strength</summary>
+    <table><caption>Image tiles, top left to bottom right</caption><tbody>
+    {% for x in r.forensics.patch_residual %}{% if forloop.counter0|divisibleby:3 %}<tr>{% endif %}<td>{{ x }}</td>{% if forloop.counter|divisibleby:3 %}</tr>{% endif %}{% endfor %}
+    </tbody></table><p>Texture and compression can increase residuals. This grid cannot identify edited pixels.</p></details></section>
+    {% endif %}
+    {% if r.metadata %}<section class="card"><h3>Original file indicators</h3>
+    <p>{{ r.metadata.format }} · EXIF {{ r.metadata.exif|yesno:"present,not observed" }} · XMP {{ r.metadata.xmp|yesno:"present,not observed" }}</p>
+    <p>{{ r.metadata.credentials }}. Missing tags carry no score.</p></section>{% endif %}
     {% if r.streams.gates %}
     <section class="card">
       <div class="card-head"><h3>Evidence streams</h3><span class="pill">tri-stream fusion</span></div>

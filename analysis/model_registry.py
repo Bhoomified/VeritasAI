@@ -51,6 +51,15 @@ def _image_card(path, modified, size):
 
 
 def active_image_model():
+    if settings.VERITAS_MODEL_DIR:
+        from .multievidence import deployed
+        try:
+            spec, heads, _ = deployed()
+            return {"available": True, "multi": True, "version": spec["schema"],
+                    "branches": list(heads["branches"]), "labels": spec["labels"],
+                    "cutoff": spec["minimum"], "scope": spec["datasets"]}
+        except Exception:
+            return {"available": False}
     path = Path(settings.IMAGE_CHECKPOINT_PATH)
     try:
         if path.is_file():

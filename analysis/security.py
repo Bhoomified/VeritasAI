@@ -66,6 +66,7 @@ def clean_image(upload, fmt):
     from io import BytesIO
     from django.core.files.uploadedfile import SimpleUploadedFile
     from PIL import Image, ImageOps
+    from .provenance import inspect_credentials
 
     limit = settings.MAX_IMAGE_MB * 1024**2
     mime = "image/" + fmt.lower()
@@ -78,13 +79,19 @@ def clean_image(upload, fmt):
         im.verify()
     upload.seek(0)
     with Image.open(upload, formats=[fmt]) as im:
+        # Do not persist camera identifiers, location, free text or original bytes.
+        hints = {"exif": bool(im.info.get("exif")), "xmp": any("xmp" in key.lower() for key in im.info),
+                 "format": fmt, "credentials": "Signature not verified"}
         pixels = ImageOps.exif_transpose(im).convert("RGB")
         pixels.info.clear()
         buf = BytesIO()
         pixels.save(buf, fmt, quality=95)
     if buf.tell() > limit:
         raise ValueError
-    return SimpleUploadedFile(upload.name, buf.getvalue(), content_type=mime)
+    cleaned = SimpleUploadedFile(upload.name, buf.getvalue(), content_type=mime)
+    hints["credentials"] = inspect_credentials(upload, mime)
+    cleaned.hints = hints
+    return cleaned
 
 
 def check_video(upload):

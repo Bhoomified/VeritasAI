@@ -4,7 +4,10 @@
 <div class="page-head"><div><div class="eyebrow">Research &amp; transparency</div><h1>How VeritasAI works and what has been measured</h1>
   <p>Portrait metrics come from the installed checkpoint. Video benchmarks come from the project’s saved experiments.</p></div></div>
 
-{% if image_model.available %}
+{% if image_model.multi %}
+<section class="card"><h3>Whole-image model</h3><p>{{ image_model.version }} · {{ image_model.scope|join:", " }}</p>
+<p>Source shifts, resampling and compression may change the result. Scores apply to the listed training domains.</p></section>
+{% elif image_model.available %}
 <section class="card">
   <div class="card-head"><h3>Portrait classification</h3><span class="pill ok">EfficientNet-B0</span></div>
   <p>{{ image_model.version }} · test ROC-AUC {{ image_model.test.roc_auc|num:4 }}{% if image_model.test.accuracy != None %} · accuracy {{ image_model.test.accuracy|pct:2 }}{% endif %}</p>

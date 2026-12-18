@@ -31,7 +31,9 @@ class VideoUploadForm(forms.ModelForm):
             self.container = IMAGE_FORMATS[ext].lower()
             self.instance.media_type = "image"
             try:
-                return clean_image(video, IMAGE_FORMATS[ext])
+                cleaned = clean_image(video, IMAGE_FORMATS[ext])
+                self.instance.report = {"metadata": cleaned.hints}
+                return cleaned
             except (ValueError, OSError, SyntaxError, Image.DecompressionBombError) as exc:
                 raise forms.ValidationError("Invalid, oversized or damaged image.") from exc
         if video.size > settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024:

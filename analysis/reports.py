@@ -22,6 +22,14 @@ def report_pdf(r):
         lines.append(f"Threshold {r.threshold}   Band +/- {r.report.get('band')}   "
                      f"Calibration: {r.report.get('calibration', {}).get('method', 'unspecified')}")
     lines += ["Evidence", *grounded_explanation(r.report)["sentences"]]
+    if r.report.get("forensics"):
+        ev = r.report["forensics"]
+        lines.extend([f"{k}: {v:.2%}" for k, v in ev["scores"].items()])
+        lines += ["Component votes: " + json.dumps(ev["votes"]),
+                  f"High frequency share {ev['high_frequency']}, residual SD {ev['residual_sd']}, sharpness {ev['blur']}",
+                  "Local residuals (row order): " + str(ev["patch_residual"])]
+    if r.report.get("metadata"):
+        lines.append("Original metadata indicators: " + json.dumps(r.report["metadata"]))
     if r.report.get("streams"):
         lines.append("Auxiliary streams (uncalibrated): " + json.dumps(r.report["streams"]))
     lines += ["Limitations", *r.report.get("limitations", []), "Automated detection is not definitive proof."]

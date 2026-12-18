@@ -32,6 +32,12 @@ def grounded_explanation(report: dict) -> dict:
     """Return {"generator", "decides", "state", "sentences", "facts"} built only from `report`."""
     state = report.get("state", "")
     facts: dict = {"state": state}
+    if report.get("forensics"):
+        ev = report["forensics"]
+        lines = [report["message"], *ev["reasons"],
+                 f"Validation cutoff {ev['cutoff']:.2%}. Score distribution depends on the training domains.",
+                 "Training sources: " + ", ".join(ev["scope"])]
+        return {"generator": GENERATOR, "decides": False, "state": state, "facts": facts, "sentences": lines}
     s: list[str] = []
     p, thr, band = report.get("probability_fake"), report.get("threshold"), report.get("band")
     face = report.get("face") or {}

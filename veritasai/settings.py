@@ -127,3 +127,8 @@ EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@localhost")
 EMAIL_TIMEOUT = 20
+
+# Explicit opt-in keeps legacy deployments independent of research bundles.
+VERITAS_MODEL_DIR = os.getenv("VERITAS_MODEL_DIR","")
+VERITAS_DEVICE = os.getenv("VERITAS_DEVICE","cpu")
+VERITAS_C2PA = env_bool("VERITAS_C2PA")
