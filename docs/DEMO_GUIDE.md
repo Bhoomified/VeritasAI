@@ -6,6 +6,18 @@
 4. Upload a short MP4 showing a consenting participant. Show usable frame count, raw scores and the review queue. All scored Meso4 clips require review. A second registered account can claim a case after `python3.12 demo.py --reviewer NAME`. A reviewer may leave it inconclusive. Never assign the same uploader to their own case.
 5. Open **Demo inbox** again and show the pending and review messages. The latest status is on the dashboard. Download the PDF or JSON from history. Delete the media to remove access to original and derived views.
 
+## Examples for the v3 portrait pilot
+
+Use **Detailed** or **Research** with the supplied CPU pilot. These examples were selected to illustrate different outcomes from the existing held-out pool. They are unsuitable for a new accuracy estimate. Save the original files without re-encoding.
+
+| Original image | Observed outcome |
+| --- | --- |
+| [FFHQ 69001](https://raw.githubusercontent.com/bhunakit/HeadshotClassification/d9c8a26912a5a1f866855801ac319f365855b8ee/data_crossval/real/69001.png) | Likely camera-captured |
+| [FFHQ 69000](https://raw.githubusercontent.com/bhunakit/HeadshotClassification/d9c8a26912a5a1f866855801ac319f365855b8ee/data_crossval/real/69000.png) | Inconclusive because the branches disagree |
+| [StyleGAN2 f0](https://raw.githubusercontent.com/bhunakit/HeadshotClassification/d9c8a26912a5a1f866855801ac319f365855b8ee/data_crossval/fake/f0.jpg) | AI involvement suspected, subtype undetermined, sent for review |
+
+The Quick mode uses the separate earlier Colab model. It can return different outcomes on the same file.
+
 ## Real Gmail delivery
 
 Stop the preview server. Run `python3.12 demo.py --video --gmail`. Use your own sending Gmail address and a Google [App Password](https://support.google.com/accounts/answer/185833) at the hidden prompt. This requires two-step verification and a Google account that permits app passwords. Keep credentials out of Git, chats, screenshots and command lines. Gmail uses TLS on port 587. The launcher checks authentication before starting. The real-mail demo uses `demo-gmail.sqlite3` and `media/demo-gmail`, separate from preview accounts and queued jobs.

@@ -75,7 +75,7 @@ def analyse(path, progress):
         "camera": "Likely camera-captured",
         "generated": "Likely AI-generated",
         "edited": "Likely AI-edited",
-        "inconclusive": "Inconclusive",
+        "inconclusive": ". ".join(evidence["reasons"]) + ".",
     }[category]
     if (
         "Binary training cannot separate generation from editing" in evidence["reasons"]
