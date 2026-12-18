@@ -1,4 +1,6 @@
 # VeritasAI
+> **Optional whole-image research workflow** · [Kaggle training](docs/KAGGLE_TRAINING_GUIDE.md) · [Install a trusted export](docs/MODEL_INSTALLATION.md) · [macOS setup](docs/DEPLOYMENT_GUIDE.md) · [Research limitations](docs/RESEARCH_LIMITATIONS.md). The portrait demo and metrics below describe the original baseline. No new trained bundle ships with this branch.
+
 
 **Can a small model distinguish a camera portrait from a generated face?**
 

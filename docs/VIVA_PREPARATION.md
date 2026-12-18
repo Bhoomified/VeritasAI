@@ -195,3 +195,13 @@ differences, which is why the motion stream uses feature differences.
 | Sneha Shettar | `<models / training>` | train_head, ablations |
 | Soumya Patil | `<web app / security>` | upload, privacy controls |
 | Subham Mishra | `<evaluation / paper>` | benchmarks, report tables |
+
+## Image evidence review
+
+**Why separate fusion and calibration?** The stack needs predictions on unseen component examples. A second set chooses temperature and abstention without using the final test.
+
+**Does a missing signature imply synthesis?** No. Screenshots and ordinary exports strip metadata.
+
+**Can you prove where an image was edited?** No. CAM and residual tiles are diagnostic. Localisation requires separate mask annotations and validation.
+
+**Why can an image with no face be processed?** The whole frame and statistical components need no crop. Missing face evidence is represented separately.

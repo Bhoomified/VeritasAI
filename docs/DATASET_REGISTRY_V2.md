@@ -1,0 +1,11 @@
+# Dataset registry for the image experiments
+
+| Source | Access and labels | Scope and limitations |
+|---|---|---|
+| [Pinned portrait collection](https://github.com/bhunakit/HeadshotClassification/tree/d9c8a26912a5a1f866855801ac319f365855b8ee) | Original pilot, 6,000 candidate FFHQ and StyleGAN2 portraits. Keep data_crossval sealed. See ml/portrait_pilot.py. | Historical binary baseline. Review original FFHQ, photograph and generator terms before reuse. No distribution rights assumed. |
+| [GenImage](https://github.com/GenImage-Dataset/GenImage) | Follow the authors’ access instructions. Use extracted family/train/nature and family/train/ai folders. Matching val folders are external only. Keep the family names. | Million-scale benchmark with multiple generator families. Resolution and compression can identify source. Natural examples are reference negatives without independently verified camera custody. Cite Zhu et al. and review source image and model licences. |
+| Local controlled edits | Obtain written permission for real photographs and derived edits. Log editor, version and operation separately. Keep a shared pair and identity ID. | No edited corpus supplied. Counts, resolutions, access and distribution permissions depend on collection. Exclude unverified or ambiguous edits. |
+
+For the simplest import create one private dataset with camera/, generated/ and optionally edited/ containing images directly. For mixed sources copy configs/veritas_manifest.example.csv to veritas_manifest.csv and replace every example row. Paths resolve relative to that CSV within INPUT_ROOT. Use globally unique identity, source_id and pair keys, sharing them across related rows. Use holdout=1 for sealed external examples. Never include names, credentials or private location data. Edited means meaningful generative alteration of an original photograph. Ordinary resizing and compression retain the original label. A classical splice by itself is not evidence of generative editing.
+
+No Kaggle slug or redistribution licence is assumed. Confirm consent, access, attribution and retention with the dataset owner before uploading. Keep a private ledger of exact versions and licences. Avoid public output of sample previews.

@@ -68,3 +68,7 @@ python manage.py createsuperuser
 If the live demo fails (projector, network, laptop), use screenshots you took during rehearsal **in the
 mode you will present**, plus the test-suite output. Never use screenshots of mocked outcomes. The
 layout check described in `FINAL_IMPLEMENTATION_REPORT.md` used mocked results and is not demo material.
+
+## Whole-image research route
+
+Follow MODEL_INSTALLATION.md. Start with an approved camera photo, then a documented generated sample, an edited pair if supported, and a low-detail input. Compare votes and original metadata indicators. Open the 3×3 residual grid and explain its limitations. Export PDF and JSON. Demonstrate review with a separate authorised reviewer. If no eligible checkpoint exists show the unavailable state and use scripts/smoke_v3.py for wiring only.
