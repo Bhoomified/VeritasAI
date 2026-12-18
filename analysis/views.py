@@ -240,3 +240,17 @@ def pdf(request, pk):
     response = FileResponse(content, as_attachment=True, filename=f"VeritasAI-{pk}.pdf")
     response["Cache-Control"] = "private, no-store"
     return response
+
+
+@login_required
+@require_GET
+def report_json(request, pk):
+    record = _owned(request, pk)
+    if record.is_active:
+        raise Http404
+    with execution("report"):
+        response = JsonResponse({"id": record.pk, "stored_sha256": record.file_hash,
+                                 "state": record.result_state, "report": record.report})
+    response["Content-Disposition"] = f'attachment; filename="VeritasAI-{pk}.json"'
+    response["Cache-Control"] = "private, no-store"
+    return response

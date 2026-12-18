@@ -39,14 +39,29 @@ def discover(root):
                     yield dict(r, path=str(p))
     else:
         for p in sorted(root.rglob("*")):
-            if (
-                p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
-                and p.parent.name in LABELS
-                and p.resolve().is_relative_to(root)
-            ):
-                yield dict(
-                    path=str(p), label=p.parent.name, dataset=p.parent.parent.name
-                )
+            if p.suffix.lower() in {
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp",
+            } and p.resolve().is_relative_to(root):
+                if p.parent.name in LABELS:
+                    yield dict(
+                        path=str(p), label=p.parent.name, dataset=p.parent.parent.name
+                    )
+                elif p.parent.name in {"nature", "ai"} and p.parent.parent.name in {
+                    "train",
+                    "val",
+                }:
+                    family = p.parents[2].name
+                    generated = p.parent.name == "ai"
+                    yield dict(
+                        path=str(p),
+                        label="generated" if generated else "camera",
+                        dataset=family,
+                        generator=family if generated else "camera-reference",
+                        holdout="1" if p.parent.parent.name == "val" else "0",
+                    )
 
 
 def prepare(rows, seed=42, cap=None, holdout=()):

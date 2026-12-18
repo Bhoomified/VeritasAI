@@ -251,6 +251,8 @@ def train(
         }
         for r in records
     ]
+    for item, row in zip(summary, records):
+        item["generator"] = row.get("generator", "")
     write(out / "splits.json", summary)
     print(Counter((r["split"], r["label"], r["codec"]) for r in records))
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -340,7 +342,7 @@ def train(
         minimum=cutoff,
         seed=seed,
         amp=amp,
-        datasets=sorted(set(r["dataset"] for r in records)),
+        datasets=sorted(set(r["dataset"] for r in records if r["split"] == "train")),
         split_sha256=digest(out / "splits.json"),
         date=datetime.now(timezone.utc).isoformat(),
         eligible=bool(
