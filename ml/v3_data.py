@@ -1,0 +1,139 @@
+"""Manifest-driven, group-disjoint development and sealed tests."""
+
+import csv, hashlib, random
+from collections import defaultdict, Counter
+from pathlib import Path
+import cv2
+import numpy as np
+from PIL import Image, ImageOps
+
+LABELS = ["camera", "generated", "edited"]
+PARTS = ["train", "fusion", "calibration", "test"]
+
+
+def rgb(path):
+    with Image.open(path) as im:
+        if (
+            im.width * im.height > 16000000
+            or min(im.size) < 16
+            or getattr(im, "n_frames", 1) != 1
+        ):
+            raise ValueError("Unsupported dimensions or animation")
+        return np.asarray(ImageOps.exif_transpose(im).convert("RGB"))
+
+
+def discover(root):
+    root = Path(root).resolve()
+    manifests = sorted(root.rglob("veritas_manifest.csv"))
+    if manifests:
+        for f in manifests:
+            with f.open(encoding="utf-8-sig") as fh:
+                for r in csv.DictReader(fh):
+                    p = (f.parent / r["path"]).resolve()
+                    if (
+                        not p.is_relative_to(root)
+                        or not r.get("dataset")
+                        or r.get("label") not in LABELS
+                    ):
+                        raise ValueError("Check manifest path, dataset and label")
+                    yield dict(r, path=str(p))
+    else:
+        for p in sorted(root.rglob("*")):
+            if (
+                p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+                and p.parent.name in LABELS
+                and p.resolve().is_relative_to(root)
+            ):
+                yield dict(
+                    path=str(p), label=p.parent.name, dataset=p.parent.parent.name
+                )
+
+
+def prepare(rows, seed=42, cap=None, holdout=()):
+    rows = list(rows)
+    labels = {r["label"] for r in rows}
+    if labels not in (set(LABELS[:2]), set(LABELS)):
+        raise ValueError(
+            "Attach camera/ and generated/ folders or veritas_manifest.csv. edited/ is optional."
+        )
+    rng = random.Random(seed)
+    rng.shuffle(rows)
+    taken = Counter()
+    parent = {}
+
+    def find(k):
+        parent.setdefault(k, k)
+        while parent[k] != k:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+
+    seen = {}
+    buckets = defaultdict(list)
+    valid = []
+    for r in rows:
+        forced = bool(
+            r.get("holdout") == "1"
+            or r["dataset"] in holdout
+            or r.get("generator") in holdout
+        )
+        key = (r["label"], forced)
+        if cap and taken[key] >= cap:
+            continue
+        p = Path(r["path"])
+        x = rgb(p)
+        h = hashlib.sha256(p.read_bytes()).hexdigest()
+        if h in seen and seen[h]["label"] != r["label"]:
+            raise ValueError("Conflicting duplicate labels")
+        links = [k + ":" + r[k] for k in ("identity", "pair", "source_id") if r.get(k)]
+        for link in links:
+            parent[find(link)] = find(h)
+        if h in seen:
+            seen[h]["forced"] |= forced
+            continue
+        small = cv2.resize(
+            cv2.cvtColor(x, cv2.COLOR_RGB2GRAY), (32, 32), interpolation=cv2.INTER_AREA
+        )
+        d = cv2.dct(small.astype("float32"))[:8, :8].flatten()[1:]
+        ph = int.from_bytes(np.packbits(d > np.median(d)).tobytes(), "big")
+        # Five disjoint bands ensure at least one exact band for Hamming distance <= 4.
+        for i in range(5):
+            b = (i, (ph >> (13 * i)) & 8191)
+            for other, j in buckets[b]:
+                if (ph ^ other).bit_count() <= 4:
+                    parent[find(h)] = find(j)
+            buckets[b].append((ph, h))
+        r.update(
+            sha=h,
+            phash=hex(ph),
+            forced=forced,
+            width=x.shape[1],
+            height=x.shape[0],
+            codec=p.suffix.lower(),
+        )
+        seen[h] = r
+        valid.append(r)
+        taken[key] += 1
+    groups = defaultdict(list)
+    for r in valid:
+        groups[find(r["sha"])].append(r)
+    counts = Counter()
+    for g, items in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+
+        def cost(part):
+            return sum(
+                (counts[part, r["label"]] + 1) / w
+                for r in items
+                for w in [dict(train=6, fusion=1, calibration=1, test=2)[part]]
+            )
+
+        part = "external" if any(r["forced"] for r in items) else min(PARTS, key=cost)
+        for r in items:
+            r.update(group=g, split=part)
+            counts[part, r["label"]] += 1
+    for part in PARTS:
+        if any(counts[part, label] < 2 for label in labels):
+            raise ValueError(
+                f"Insufficient independent groups in {part}. Add more data."
+            )
+    return valid
