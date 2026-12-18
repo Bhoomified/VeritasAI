@@ -44,6 +44,14 @@ class VideoUploadForm(forms.ModelForm):
         container = sniff_container(read_head(video))
         if container is None or container not in EXT_CONTAINERS[ext]:
             raise forms.ValidationError("The file content does not match a supported video container.")
+        mime_types = {
+            "mp4": {"video/mp4", "video/x-m4v", "video/quicktime"},
+            "quicktime": {"video/mp4", "video/quicktime"},
+            "avi": {"video/x-msvideo", "video/avi"},
+            "webm": {"video/webm"}, "matroska": {"video/x-matroska"},
+        }
+        if content_type not in mime_types[container] | {"", "application/octet-stream"}:
+            raise forms.ValidationError("Video MIME type does not match its contents.")
         try:
             check_video(video)
         except (ValueError, cv2.error) as exc:

@@ -93,7 +93,7 @@ def transition(user, pk, action, notes):
 
 def sweep():
     with execution("review"):
-        for record in AnalysisRecord.objects.filter(status="completed", result_state="inconclusive", review=None):
+        for record in AnalysisRecord.objects.filter(status="completed", result_state="inconclusive", review=None).iterator():
             escalate(record)
         old = timezone.now() - timedelta(hours=48)
         for pk in Review.objects.filter(status="assigned", updated__lt=old).values_list("pk", flat=True):

@@ -51,7 +51,7 @@ def dashboard(request):
 @login_required
 def upload(request):
     wants_json = request.headers.get("x-requested-with") == "XMLHttpRequest"
-    form = VideoUploadForm(request.POST or None, request.FILES or None)
+    form = VideoUploadForm(request.POST, request.FILES) if request.method == "POST" else VideoUploadForm()
     if request.method == "POST":
         if upload_quota_exceeded(request.user):
             form.add_error(None, f"Upload limit reached ({settings.UPLOADS_PER_HOUR} per hour). Please try again later.")
@@ -204,7 +204,10 @@ def reviews(request):
     cases = Review.objects.exclude(record__owner=request.user).filter(
         Q(status="pending") | Q(status="assigned", reviewer=request.user)).select_related("record")
     if request.method == "POST":
-        case = get_object_or_404(cases, pk=request.POST.get("case") or 0)
+        key = request.POST.get("case", "")
+        if not key.isdecimal() or len(key) > 18:
+            raise Http404
+        case = get_object_or_404(cases, pk=int(key))
         transition(request.user, case.pk, request.POST.get("action"), request.POST.get("notes", ""))
         return redirect("analysis:reviews")
     return render(request, "analysis/reviews.html", {"cases": cases, "choices": Review.DECISIONS,

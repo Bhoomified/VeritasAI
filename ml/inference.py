@@ -118,6 +118,23 @@ def load_checkpoint(checkpoint_path, device=None):
             raise ValueError("checkpoint carries no evaluation metrics – refusing an unvalidated model")
         if ck.get("synthetic_fixture") and os.getenv("VERITAS_ALLOW_SYNTHETIC_CHECKPOINT") != "1":
             raise ValueError("checkpoint was trained on synthetic test fixtures – it is not a detector")
+        if ck["kind"] not in {"head", "frame", "video"}:
+            raise ValueError("Unknown video architecture")
+        if ck["format"] == "veritas-v3":
+            for split in ("val", "test"):
+                if not 0 <= ck["metrics"][split]["roc_auc"] <= 1:
+                    raise ValueError("Invalid evaluation")
+            if not (0 < ck["threshold"] < 1 and 0 <= ck["abstain_band"] <= 1):
+                raise ValueError("Invalid policy")
+            cal = ck.get("calibration") or {}
+            if ck.get("calibrated"):
+                if cal.get("method") == "platt":
+                    if not (0 < cal["a"] < float("inf") and abs(cal["b"]) < float("inf")):
+                        raise ValueError("Invalid Platt calibration")
+                elif cal.get("method") != "temperature" or not 0 < cal["temperature"] < float("inf"):
+                    raise ValueError("Missing validation calibration")
+                if cal["threshold"] != ck["threshold"] or cal["band"] != ck["abstain_band"]:
+                    raise ValueError("Operating point differs from fitted calibration")
         bb = Backbone(ck["backbone"], pretrained=False)
         fd = ck.get("freq_dim", 64)
         if ck["kind"] == "head":
@@ -130,7 +147,7 @@ def load_checkpoint(checkpoint_path, device=None):
         else:
             model = FrameModel(bb, agg=ck.get("agg", "prob")) if ck["kind"] == "frame" else VideoModel(bb, build_head(ck["head"], bb.dim, freq_dim=fd))
             model.load_state_dict(ck["model_state"])
-    except (OSError, RuntimeError, TypeError, ValueError, KeyError, pickle.UnpicklingError) as exc:
+    except (OSError, EOFError, AttributeError, IndexError, RuntimeError, TypeError, ValueError, KeyError, pickle.UnpicklingError) as exc:
         raise InferenceError(f"Invalid trained checkpoint: {exc}") from exc
     model.to(device).eval()
     return model, ck, device
@@ -148,7 +165,7 @@ def checkpoint_card(ck) -> dict:
     test = m.get("test", {})
     return {"model_version": ck.get("model_version", ""), "backbone": ck.get("backbone"), "head": ck.get("head"),
             "kind": ck.get("kind"), "num_frames": ck.get("num_frames", 16), "format": ck.get("format"),
-            "calibrated": bool(ck.get("calibration") or "temperature" in ck) and ck.get("calibrated", True),
+            "calibrated": ck.get("calibrated") is True and (ck.get("calibration") or {}).get("method") in ("platt", "temperature"),
             "calibration_method": (ck.get("calibration") or {}).get("method", "temperature" if "temperature" in ck else "none"), "threshold": ck.get("threshold"),
             "test_roc_auc": test.get("roc_auc", test.get("auc")),
             "cross": {k: v.get("roc_auc", v.get("auc")) for k, v in m.items() if k.startswith("cross")},
@@ -197,9 +214,9 @@ def analyse_video(video_path, checkpoint_path=None, progress=None, min_face_rati
     pre = ck.get("preprocess") or {}
     cfg_d = (pre.get("preprocess") if isinstance(pre, dict) and "preprocess" in pre else pre) or {}
     T = int(ck.get("num_frames", 16))
-    cfg = PreprocessConfig(num_frames=T, size=int(ck.get("img_size", 224)), margin=float(cfg_d.get("margin", 1.3)))
+    cfg = PreprocessConfig(detector=cfg_d.get("detector", "yunet"), num_frames=T, size=int(ck.get("img_size", 224)), margin=float(cfg_d.get("margin", 1.3)))
     try:
-        track = extract_face_track(video_path, _cropper(cfg.size, cfg.margin), cfg)
+        track = extract_face_track(video_path, _cropper(cfg.size, cfg.margin, cfg.detector), cfg)
     except DetectorUnavailable as exc:
         log.error("face detector unavailable: %s", exc)
         return AnalysisOutcome(ResultState.MODEL_UNAVAILABLE,
@@ -208,6 +225,8 @@ def analyse_video(video_path, checkpoint_path=None, progress=None, min_face_rati
     except ValueError as exc:
         return AnalysisOutcome(ResultState.UNSUPPORTED_VIDEO, str(exc), video=vinfo, **base)
     timings["face_extraction_ms"] = (time.perf_counter() - t) * 1000
+    if cfg_d.get("detector") and track.detector != cfg.detector:
+        return AnalysisOutcome(ResultState.MODEL_UNAVAILABLE, "Required face detector unavailable.", **base)
     face = track.summary()
     timeline = [{"frame_index": int(i), "face": bool(m)} for i, m in zip(track.frame_indices, track.mask)]
     if track.face_ratio < min_face_ratio:
@@ -247,7 +266,7 @@ def analyse_video(video_path, checkpoint_path=None, progress=None, min_face_rati
 
     step("calibrating")
     calib = ck.get("calibration") or ({"method": "temperature", "temperature": ck["temperature"]} if "temperature" in ck else {})
-    calibrated = bool(calib) and calib.get("method") in ("platt", "temperature") and ck.get("calibrated", True)
+    calibrated = checkpoint_card(ck)["calibrated"]
     from .evaluation import apply_calibration
     p = float(apply_calibration([z], calib)[0])
     thr = float(ck.get("threshold", 0.5))

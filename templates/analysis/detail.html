@@ -141,7 +141,7 @@
         <span>Model</span><span class="tip" data-tip="{{ record.model_version }}">{{ record.model_version|default:"—"|truncatechars:22 }}</span>
         <span>Approach</span><span>{{ r.approach|default:"—" }}</span>
         <span>Face detector</span><span>{{ record.detector|default:"—" }}</span>
-        <span>Face coverage</span><span>{{ record.face_ratio|pct:0 }}</span>
+        {% if record.media_type == "video" %}<span>Face coverage</span><span>{{ record.face_ratio|pct:0 }}</span>{% endif %}
         {% if r.face.multi_face_frames %}<span>Multi-face frames</span><span>{{ r.face.multi_face_frames }}</span>{% endif %}
         {% if r.video.width %}<span>Resolution</span><span>{{ r.video.width }}×{{ r.video.height }}</span>{% endif %}
         {% if r.video.duration %}<span>Duration</span><span>{{ r.video.duration|num:1 }} s</span>{% endif %}

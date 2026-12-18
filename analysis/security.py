@@ -99,7 +99,12 @@ def check_video(upload):
         cap = cv2.VideoCapture(tmp.name, cv2.CAP_FFMPEG)
         try:
             pixels = cap.get(cv2.CAP_PROP_FRAME_WIDTH) * cap.get(cv2.CAP_PROP_FRAME_HEIGHT)
-            if not 0 < pixels <= 33554432 or not cap.read()[0]:
+            frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+            if not 0 < pixels <= 33554432 or frames <= 0 or not cap.read()[0]:
                 raise ValueError
+            if frames > 1:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, frames - 1)
+                if not cap.read()[0]:
+                    raise ValueError
         finally:
             cap.release()

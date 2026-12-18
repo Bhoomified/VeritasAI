@@ -33,8 +33,10 @@ def message(job):
                else "VeritasAI — Analysis update")
     score = f"Calibrated manipulation probability {r.probability_fake:.1%}" if r.calibrated else ""
     link = settings.PUBLIC_ORIGIN + reverse("analysis:detail", args=[r.pk])
+    review = getattr(r, "review", None)
+    state = review.get_status_display() if review else "None"
     return subject, (f"Analysis #{r.pk} · {r.original_filename}\nModel result: {r.get_result_state_display()}\n"
-                     f"{score}\nReview update: {job.event}\n{link}\n"
+                     f"{score}\nEvent: {job.event} · Review status: {state}\n{link}\n"
                      "A flag means possible manipulation. Scores near the threshold are uncertain. "
                      "Automated detection is not definitive proof.")
 
