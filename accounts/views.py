@@ -77,7 +77,7 @@ def delete_all_videos(request):
         r.video_deleted_at = timezone.now()
         r.save(update_fields=["video", "video_deleted_at", "updated_at"])
         n += 1
-    messages.success(request, f"Deleted {n} uploaded video(s). Analysis reports were kept.")
+    messages.success(request, f"Deleted {n} uploaded file(s). Analysis reports were kept.")
     return redirect("accounts:settings")
 
 
@@ -94,5 +94,5 @@ def delete_account(request):
             r.video.delete(save=False)
     logout(request)
     user.delete()                      # cascades to every AnalysisRecord
-    messages.success(request, "Your account, analyses and uploaded videos were permanently deleted.")
+    messages.success(request, "Your account, analyses and uploaded files were permanently deleted.")
     return redirect("analysis:landing")

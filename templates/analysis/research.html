@@ -2,21 +2,25 @@
 {% block title %}Research &amp; transparency{% endblock %}
 {% block content %}
 <div class="page-head"><div><div class="eyebrow">Research &amp; transparency</div><h1>How VeritasAI works and what has been measured</h1>
-  <p>Every number on this page is read from raw result files committed to the repository. Where a result does not exist yet, this page says so.</p></div></div>
+  <p>Portrait metrics come from the installed checkpoint. Video benchmarks come from the project’s saved experiments.</p></div></div>
 
+{% if image_model.available %}
 <section class="card">
-  <div class="card-head"><h3>Hypothesis under test</h3><span class="pill warn"><svg class="icon sm"><use href="#i-flask"/></svg>{% if research.accuracy %}not supported in-domain so far · cross-dataset pending{% else %}not yet confirmed{% endif %}</span></div>
+  <div class="card-head"><h3>Portrait classification</h3><span class="pill ok">EfficientNet-B0</span></div>
+  <p>{{ image_model.version }} · test ROC-AUC {{ image_model.test.roc_auc|num:4 }}{% if image_model.test.accuracy != None %} · accuracy {{ image_model.test.accuracy|pct:2 }}{% endif %}</p>
+  <p class="small muted">These figures describe the checkpoint’s own test set. Performance may change on new cameras or generators.</p>
+</section>
+{% endif %}
+<section class="card">
+  <div class="card-head"><h3>Video research</h3><span class="pill warn"><svg class="icon sm"><use href="#i-flask"/></svg>{% if research.accuracy %}not supported in-domain so far · cross-dataset pending{% else %}not yet confirmed{% endif %}</span></div>
   <p>A lightweight tri-stream detector (appearance, temporal feature differences and FFT frequency evidence, all computed on
     <strong>one shared</strong> ImageNet-pretrained CNN) can be competitive with heavier spatio-temporal detectors and generalise
     better across datasets, at a fraction of their compute.</p>
-  <p class="small muted">Accuracy so far is measured on WildDeepfake (in-the-wild internet videos, official test split). The planned
-    FaceForensics++ (c23) benchmark and the Celeb-DF v2 cross-dataset evaluation are pending dataset access. On WildDeepfake, the simple
-    frame-averaging baseline generalised better than the tri-stream model (see the table below). Model selection, calibration, the decision threshold and the inconclusive band are fitted on validation data only;
-    test sets are evaluated once, after everything is frozen.</p>
+  <p class="small muted">The table lists saved video experiments. Compare models on the same dataset and split. The decision threshold and review margin are selected before test evaluation.</p>
 </section>
 
 <section class="card">
-  <div class="card-head"><h3>Detection accuracy</h3>
+  <div class="card-head"><h3>Video detection accuracy</h3>
     {% if research.experiments %}<span class="pill info">{{ research.experiments|length }} run{{ research.experiments|length|pluralize }}</span>
     {% else %}<span class="pill warn"><svg class="icon sm"><use href="#i-clock"/></svg>pending</span>{% endif %}</div>
   {% if research.experiments %}

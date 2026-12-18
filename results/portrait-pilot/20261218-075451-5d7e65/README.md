@@ -48,4 +48,4 @@ Training used ImageNet features, a linear head and then two unfrozen encoder sta
 Early stopping used validation ROC-AUC. Platt scaling, Youden threshold and the review band used a separate calibration split.
 The confusion matrices use all usable test faces. Neither model has been evaluated with actual human reviewers.
 
-These aggregate results come from the saved Colab output. The original full-precision metrics and trained checkpoints were saved separately to Google Drive.
+[Full-precision Colab metrics and checkpoint hashes](metrics.json) accompany the rounded summary. Both private checkpoints were checked against these hashes.

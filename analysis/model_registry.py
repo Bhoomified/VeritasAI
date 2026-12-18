@@ -35,6 +35,30 @@ def active_model() -> dict:
     return _card(path, Path(path).stat().st_mtime)
 
 
+@lru_cache(maxsize=1)
+def _image_card(path, modified, size):
+    from ml.image import image_cropper, load_image_model
+    try:
+        _, ck = load_image_model(path)
+        image_cropper(ck)
+        return {"available": True, "version": ck["model_version"], "test": ck["metrics"]["test"],
+                "detector": ck["detector"], "calibration": ck["calibration"]}
+    except Exception:
+        # A corrupt checkpoint must not take down the public landing page.
+        return {"available": False}
+
+
+def active_image_model():
+    path = Path(settings.IMAGE_CHECKPOINT_PATH)
+    try:
+        if path.is_file():
+            stat = path.stat()
+            return _image_card(str(path), stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        pass
+    return {"available": False}
+
+
 def _latest(pattern):
     files = sorted((RESULTS_DIR / "benchmarks").glob(pattern))
     return json.loads(files[-1].read_text()) if files else None

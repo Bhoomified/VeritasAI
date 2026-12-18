@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-head"><div><div class="eyebrow">Workspace</div><h1>Analysis history</h1>
   <p>{{ page.paginator.count }} analys{{ page.paginator.count|pluralize:"is,es" }}{% if q or state %} match your filters{% endif %}.</p></div>
-  <a class="btn primary" href="{% url 'analysis:upload' %}"><svg class="icon"><use href="#i-upload"/></svg>Analyse a video</a></div>
+  <a class="btn primary" href="{% url 'analysis:upload' %}"><svg class="icon"><use href="#i-upload"/></svg>Analyse media</a></div>
 
 <form class="filters" method="get" role="search">
   <label class="sr-only" for="q">Search</label>

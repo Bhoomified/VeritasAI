@@ -1,16 +1,22 @@
 {% extends "base.html" %}{% load veritas %}
-{% block title %}Deepfake video forensics{% endblock %}
+{% block title %}Portrait and video forensics{% endblock %}
 {% block content %}
 <section class="hero">
   <div>
+    {% if image_model.available %}
+    <div class="eyebrow">Portrait analysis · EfficientNet-B0</div>
+    <h1>Does this portrait show signs of a <em>generated face?</em></h1>
+    <p class="lead">Upload a portrait to see the model’s score, the decision threshold and a downloadable report. Uncertain results go to human review.</p>
+    {% else %}
     <div class="eyebrow">Spatio-temporal · frequency-aware · efficient</div>
     <h1>Evidence-based analysis of <em>facial manipulation</em> in video.</h1>
     <p class="lead">VeritasAI examines the face in an uploaded video through three complementary evidence streams
       (appearance, temporal inconsistency and frequency-domain traces), all computed from a single lightweight network,
       and reports a calibrated, abstaining decision instead of an overconfident verdict.</p>
+    {% endif %}
     <div class="row">
       {% if user.is_authenticated %}
-        <a class="btn primary" href="{% url 'analysis:upload' %}"><svg class="icon"><use href="#i-upload"/></svg>Analyse a video</a>
+        <a class="btn primary" href="{% url 'analysis:upload' %}"><svg class="icon"><use href="#i-upload"/></svg>Analyse media</a>
         <a class="btn" href="{% url 'analysis:dashboard' %}">Open dashboard</a>
       {% else %}
         <a class="btn primary" href="{% url 'accounts:register' %}">Create a free account<svg class="icon"><use href="#i-arrow-right"/></svg></a>
@@ -18,7 +24,8 @@
       {% endif %}
     </div>
     <div class="row small muted">
-      {% if model.available %}<span class="pill ok"><span class="dot"></span>Detector online · {{ model.card.model_version|truncatechars:40 }}</span>
+      {% if image_model.available %}<span class="pill ok"><span class="dot"></span>Portrait detector online</span>
+      {% elif model.available %}<span class="pill ok"><span class="dot"></span>Detector online · {{ model.card.model_version|truncatechars:40 }}</span>
       {% else %}<span class="pill warn"><svg class="icon sm"><use href="#i-cpu-off"/></svg>No validated detector deployed yet</span>{% endif %}
       <span class="pill"><svg class="icon sm"><use href="#i-lock"/></svg>Private by default</span>
     </div>
@@ -45,12 +52,12 @@
         <path d="M250 22c10-20 20-20 30 0s20 20 30 0 20-20 30 0" stroke="#00a888"/>
       </g>
     </svg>
-    <span class="tag" data-pos="tl">face track · 16 frames</span>
+    <span class="tag" data-pos="tl">{% if image_model.available %}portrait · 224 × 224{% else %}face track · 16 frames{% endif %}</span>
   </div>
 </section>
 
 <section class="stack">
-  <div class="page-head"><div><div class="eyebrow">Three evidence streams · one shared encoder</div><h2>What the detector looks at</h2></div></div>
+  <div class="page-head"><div><div class="eyebrow">Three evidence streams · one shared encoder</div><h2>How the video detector works</h2></div></div>
   <div class="grid g-3">
     <article class="card feature">
       <div class="icon-wrap"><svg class="icon lg" aria-hidden="true"><use href="#i-eye"/></svg></div>
