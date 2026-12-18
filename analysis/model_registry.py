@@ -38,11 +38,13 @@ def active_model() -> dict:
 @lru_cache(maxsize=1)
 def _image_card(path, modified, size):
     from ml.image import image_cropper, load_image_model
+    from ml.inference import review_band
     try:
         _, ck = load_image_model(path)
         image_cropper(ck)
         return {"available": True, "version": ck["model_version"], "test": ck["metrics"]["test"],
-                "detector": ck["detector"], "calibration": ck["calibration"]}
+                "detector": ck["detector"], "calibration": dict(
+                    ck["calibration"], band=review_band("IMAGE", ck["calibration"]["band"]))}
     except Exception:
         # A corrupt checkpoint must not take down the public landing page.
         return {"available": False}

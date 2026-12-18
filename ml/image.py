@@ -8,7 +8,7 @@ from torch import nn
 
 from .evaluation import apply_calibration
 from .faces import FaceCropper, PreprocessConfig
-from .inference import AnalysisOutcome, ResultState, decide
+from .inference import AnalysisOutcome, ResultState, decide, review_band
 from .nets import Backbone
 
 
@@ -71,6 +71,6 @@ def analyse_image(path, checkpoint, progress):
     progress("calibrating")
     cal = ck["calibration"]
     p = float(apply_calibration([z], cal)[0])
-    t, b = cal["threshold"], cal["band"]
+    t, b = cal["threshold"], review_band("IMAGE", cal["band"])
     return AnalysisOutcome(decide(p, t, b, 1), "Only the largest detected face was analysed.",
                            p, True, t, b, abs(p-t), calibration=cal, **base)

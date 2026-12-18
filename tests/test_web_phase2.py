@@ -108,6 +108,8 @@ class WebPhase2Tests(TestCase):
         self.assertIn(str(self.alice.pk), rec.video.name)
         page = self.client.get(f"/analysis/{rec.pk}/")
         self.assertContains(page, "Model Unavailable")
+        self.assertContains(page, "160×120")
+        self.assertContains(page, "0.8 s")
         self.assertNotContains(page, "Likely Manipulated")
 
     def test_rate_limit_and_concurrency(self):

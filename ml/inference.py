@@ -89,6 +89,18 @@ class AnalysisOutcome:
         return d
 
 
+def review_band(media, fitted):
+    """An explicit experimental override leaves checkpoint calibration intact."""
+    key = f"{media}_REVIEW_BAND"
+    value = os.getenv(key, "").strip()
+    if not value:
+        return fitted
+    width = float(value)
+    if not 0 <= width <= 1:
+        raise ValueError(f"{key} must be between 0 and 1")
+    return width
+
+
 def decide(p, threshold, band, face_ratio, min_face_ratio=MIN_FACE_RATIO) -> ResultState:
     """Pure decision policy (unit-tested)."""
     if face_ratio < min_face_ratio:
@@ -271,6 +283,7 @@ def analyse_video(video_path, checkpoint_path=None, progress=None, min_face_rati
     p = float(apply_calibration([z], calib)[0])
     thr = float(ck.get("threshold", 0.5))
     band = float(ck.get("abstain_band", UNCERTAIN_BAND))
+    band = review_band("VIDEO", band)
     state = decide(p, thr, band, track.face_ratio, min_face_ratio)
     timings["total_ms"] = (time.perf_counter() - t0) * 1000
     msg = {ResultState.INCONCLUSIVE: "The model score lies too close to the decision threshold to support a conclusion.",

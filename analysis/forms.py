@@ -53,7 +53,7 @@ class VideoUploadForm(forms.ModelForm):
         if content_type not in mime_types[container] | {"", "application/octet-stream"}:
             raise forms.ValidationError("Video MIME type does not match its contents.")
         try:
-            check_video(video)
+            self.instance.report = {"video": check_video(video)}
         except (ValueError, cv2.error) as exc:
             raise forms.ValidationError("Cannot decode this video.") from exc
         self.container = container

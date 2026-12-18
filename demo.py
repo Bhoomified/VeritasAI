@@ -88,7 +88,7 @@ def main():
     os.environ.update(
         DJANGO_SETTINGS_MODULE="veritasai.settings", DJANGO_DEBUG="True", DJANGO_SECRET_KEY=secrets.token_urlsafe(48),
         DJANGO_ALLOWED_HOSTS="127.0.0.1,localhost", DJANGO_CSRF_TRUSTED_ORIGINS="",
-        IMAGE_CHECKPOINT_PATH=str(CHECKPOINT), MODEL_CHECKPOINT_PATH="",
+        IMAGE_CHECKPOINT_PATH=str(CHECKPOINT),
         SQLITE_NAME="demo.sqlite3", MEDIA_ROOT=str(ROOT / "media/demo"),
         EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend",
         PUBLIC_ORIGIN=URL.rstrip("/"), ANALYSIS_ASYNC="False", OMP_NUM_THREADS="4",

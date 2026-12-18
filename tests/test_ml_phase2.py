@@ -71,6 +71,19 @@ class EvaluationTests(SimpleTestCase):
 
 
 class DecisionPolicyTests(SimpleTestCase):
+    @mock.patch.dict(os.environ, {"IMAGE_REVIEW_BAND": "0.03", "VIDEO_REVIEW_BAND": ""})
+    def test_review_band_override(self):
+        from ml.inference import review_band
+        width = review_band("IMAGE", 0.23)
+        self.assertEqual(width, 0.03)
+        self.assertEqual(review_band("VIDEO", 0.10), 0.10)
+        self.assertEqual(decide(0.50, 0.487255, width, 1), ResultState.INCONCLUSIVE)
+        self.assertEqual(decide(0.52, 0.487255, width, 1), ResultState.LIKELY_MANIPULATED)
+        self.assertEqual(decide(0.45, 0.487255, width, 1), ResultState.LIKELY_AUTHENTIC)
+        with mock.patch.dict(os.environ, {"IMAGE_REVIEW_BAND": "nan"}):
+            with self.assertRaises(ValueError):
+                review_band("IMAGE", 0.23)
+
     def test_states(self):
         self.assertEqual(decide(0.9, 0.5, 0.1, 1.0), ResultState.LIKELY_MANIPULATED)
         self.assertEqual(decide(0.1, 0.5, 0.1, 1.0), ResultState.LIKELY_AUTHENTIC)

@@ -75,7 +75,7 @@
         <div class="thr" data-left="{{ record.threshold|pctnum }}"><span>threshold {{ record.threshold|num:2 }}</span></div>
       </div>
       <div class="meter-scale"><span>0 · authentic</span><span>0.5</span><span>1 · manipulated</span></div>
-      <div class="legend"><span><i class="c-band"></i>Inconclusive band (fitted on validation data)</span><span><i class="c-thr"></i>Decision threshold</span></div>
+      <div class="legend"><span><i class="c-band"></i>Review margin ±{{ r.band|pct:1 }}</span><span><i class="c-thr"></i>Decision threshold</span></div>
       {% if not record.calibrated %}<div class="notice warn"><svg class="icon"><use href="#i-alert"/></svg><div>This checkpoint has no calibration map, so the score is not a probability and no confidence is shown.</div></div>{% endif %}
       {% endif %}
     </section>
@@ -143,7 +143,8 @@
         {% if record.media_type == "video" %}<span>Face coverage</span><span>{{ record.face_ratio|pct:0 }}</span>{% endif %}
         {% if r.face.multi_face_frames %}<span>Multi-face frames</span><span>{{ r.face.multi_face_frames }}</span>{% endif %}
         {% if r.video.width %}<span>Resolution</span><span>{{ r.video.width }}×{{ r.video.height }}</span>{% endif %}
-        {% if r.video.duration %}<span>Duration</span><span>{{ r.video.duration|num:1 }} s</span>{% endif %}
+        {% firstof r.video.duration_s r.video.duration as seconds %}
+        {% if seconds %}<span>Duration</span><span>{{ seconds|num:1 }} s</span>{% endif %}
         <span>Size</span><span>{{ record.file_size|filesize }}</span>
         <span>SHA-256</span><span class="tip" data-tip="{{ record.file_hash }}">{{ record.file_hash|truncatechars:14 }}</span>
         <span>Device</span><span>{{ r.device|default:"—" }}</span>

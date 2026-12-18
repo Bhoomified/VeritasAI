@@ -69,6 +69,8 @@ LIMITATIONS = [
 
 def apply_outcome(record: AnalysisRecord, outcome, started: float):
     d = outcome.to_dict()
+    if record.media_type == "video" and not d.get("video"):
+        d["video"] = record.report.get("video", {})
     d["media_type"] = record.media_type
     d["limitations"] = LIMITATIONS if record.media_type == "video" else [
         "Facial manipulation only. This detector cannot establish general image authenticity.",

@@ -91,14 +91,20 @@ def check_video(upload):
     import tempfile
     import cv2
 
-    with tempfile.NamedTemporaryFile() as tmp:
-        for chunk in upload.chunks():
-            tmp.write(chunk)
-        tmp.flush()
+    from pathlib import Path
+
+    # Close the writer before FFmpeg reopens the file, including on Windows.
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / ("clip" + Path(upload.name).suffix.lower())
+        with path.open("wb") as tmp:
+            for chunk in upload.chunks():
+                tmp.write(chunk)
         upload.seek(0)
-        cap = cv2.VideoCapture(tmp.name, cv2.CAP_FFMPEG)
+        cap = cv2.VideoCapture(str(path), cv2.CAP_FFMPEG)
         try:
-            pixels = cap.get(cv2.CAP_PROP_FRAME_WIDTH) * cap.get(cv2.CAP_PROP_FRAME_HEIGHT)
+            width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+            height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            pixels = width * height
             frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
             if not 0 < pixels <= 33554432 or frames <= 0 or not cap.read()[0]:
                 raise ValueError
@@ -106,5 +112,10 @@ def check_video(upload):
                 cap.set(cv2.CAP_PROP_POS_FRAMES, frames - 1)
                 if not cap.read()[0]:
                     raise ValueError
+            metadata = dict(width=width, height=height, frames=frames)
+            fps = cap.get(cv2.CAP_PROP_FPS)
+            if fps > 0:
+                metadata["duration_s"] = round(frames / fps, 2)
+            return metadata
         finally:
             cap.release()
