@@ -205,3 +205,7 @@ differences, which is why the motion stream uses feature differences.
 **Can you prove where an image was edited?** No. CAM and residual tiles are diagnostic. Localisation requires separate mask annotations and validation.
 
 **Why can an image with no face be processed?** The whole frame and statistical components need no crop. Missing face evidence is represented separately.
+
+## Current CPU pilot
+
+Why can a convincing portrait be missed? A classifier may respond to compression or the generator family rather than true provenance. On a matched subset, blurring lowered the current pilot's accuracy to 51.95%. Why keep a review queue? The binary training data contain no verified edit class. A high synthetic score alone cannot establish the type of edit. Report the 84.71% binary accuracy separately from the 46.62% automatic coverage. See results/v3-portrait-cpu for denominators and errors.

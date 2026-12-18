@@ -12,3 +12,11 @@
 10. Follow [installation](MODEL_INSTALLATION.md) and [macOS startup](DEPLOYMENT_GUIDE.md). Keep the old portrait weights separate.
 
 The smoke path was exercised locally with overridden roots and generated test fixtures. No hosted Kaggle job, GPU benchmark or real deployment qualification was performed.
+
+## Current lab controls
+
+The [college GPU instructions](COLLEGE_GPU.md) run the same training modules from a terminal. In Kaggle, use Add Input to attach a private directory with an approved mixed manifest or extracted GenImage families. There is no mandatory public Kaggle slug. The [pinned portrait collection](https://github.com/bhunakit/HeadshotClassification/tree/d9c8a26912a5a1f866855801ac319f365855b8ee) can be prepared separately with scripts/prepare_portrait_v3.py if you have permission. Attach the resulting matched directory, not the raw folder containing the reference test set.
+
+In the notebook settings choose Accelerator → GPU, then Run All. STAGE defaults to all. Prepare, tune and features stop after the selected stage. Switch back to all and keep the work path unchanged to resume. OFFLINE_WEIGHTS accepts an attached torchvision B0 file with the pinned checksum. Use the same FACE_MARGIN during training and deployment. Each completed run should have its own output directory. If an earlier ZIP exists, move that run to private storage first. Do not publish sample previews from a private dataset.
+
+On a Mac, install the downloaded ZIP using [MODEL_INSTALLATION.md](MODEL_INSTALLATION.md). With the virtual environment active, run `python manage.py verify_models` then `python3.12 demo.py --video --bundle checkpoints/veritasai_v3/current`. Load custom inputs through the upload page. For independent parity checks use `python scripts/check_v3_parity.py checkpoints/veritasai_v3/current sample.png sample.jpg`. See [measured CPU pilot](../results/v3-portrait-cpu/README.md).

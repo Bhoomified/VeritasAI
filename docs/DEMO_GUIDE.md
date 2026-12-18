@@ -1,4 +1,18 @@
-# Demo Guide (viva / review presentation)
+# Four-minute demonstration
+
+1. Run `python3.12 demo.py --video` with the private portrait weights, or add `--bundle checkpoints/veritasai_v3/current` after installing an eligible image release. Meso4 is downloaded once at setup and checked before loading. Open http://127.0.0.1:3000/. The project stays on loopback.
+2. Register a local account. Under **Notification agent**, enable updates and save preferences. Open **Demo inbox**, refresh after three seconds, click **Confirm alerts** and confirm on the next page. If the server restarts, previews disappear. Request another confirmation after a minute when needed.
+3. Select **Analyse media**. Upload an approved frontal portrait and show the decision, model scope and PDF. Try another image without a face. Detailed mode can score a scene, while the original model requires a face. Inspect the spectrum and activation map, explaining that texture alone cannot identify edited pixels.
+4. Upload a short MP4 showing a consenting participant. Show usable frame count, raw scores and the review queue. All scored Meso4 clips require review. A second registered account can claim a case after `python3.12 demo.py --reviewer NAME`. A reviewer may leave it inconclusive. Never assign the same uploader to their own case.
+5. Open **Demo inbox** again and show the pending and review messages. The latest status is on the dashboard. Download the PDF or JSON from history. Delete the media to remove access to original and derived views.
+
+## Real Gmail delivery
+
+Stop the preview server. Run `python3.12 demo.py --video --gmail`. Use your own sending Gmail address and a Google [App Password](https://support.google.com/accounts/answer/185833) at the hidden prompt. This requires two-step verification and a Google account that permits app passwords. Keep credentials out of Git, chats, screenshots and command lines. Gmail uses TLS on port 587. The launcher checks authentication before starting. The real-mail demo uses `demo-gmail.sqlite3` and `media/demo-gmail`, separate from preview accounts and queued jobs.
+
+Register using an address you control. Enable alerts, open the verification email in that same Mac browser while signed in and confirm. Upload a new file. No attachment is sent. Mail includes the filename, result and local report URL, so use non-sensitive filenames. The localhost links only open on the machine running the app. Gmail acceptance does not guarantee inbox placement. Check the delivery status, sender policy and spam folder if a message is missing. Use the preview if a managed account blocks SMTP. Review permissions in Gmail mode use `--gmail --reviewer NAME`.
+
+## Historical Phase 2 video-only walkthrough
 
 Goal: show a working, honest system in about 10 minutes. Two demo modes exist, and the presenter must
 say which one is running.
