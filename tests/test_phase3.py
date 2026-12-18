@@ -149,3 +149,30 @@ class MultimediaTests(TestCase):
             face.return_value = torch.zeros(3, 224, 224)
             outcome = analyse_image("", __file__, str)
             self.assertEqual((outcome.state, outcome.probability_fake), (ResultState.INCONCLUSIVE, .5))
+
+    def test_bulk_audit_mutation_blocked(self):
+        from django.db import IntegrityError, connection, transaction
+        if connection.vendor == "sqlite":
+            self.uncertain()
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                ReviewEvent.objects.update(action="altered")
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                ReviewEvent.objects.all().delete()
+
+    def test_bad_checkpoint(self):
+        from ml.image import load_image_model
+        from pathlib import Path
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "example.pt"
+            torch.save({"format": "veritas-image-v1", "synthetic_fixture": True, "calibration": {}}, path)
+            with self.assertRaises(ValueError):
+                load_image_model(path)
+
+    def test_stale_assignment_reopens(self):
+        from datetime import timedelta
+        from analysis.agents import sweep
+        r = self.uncertain()
+        Review.objects.update(reviewer=self.other, status="assigned", updated=timezone.now()-timedelta(days=3))
+        sweep()
+        self.assertEqual(Review.objects.get(record=r).status, "pending")
+        self.assertTrue(ReviewEvent.objects.filter(action="expired").exists())
