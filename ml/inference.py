@@ -123,6 +123,12 @@ def load_checkpoint(checkpoint_path, device=None):
         raise InferenceError("MODEL NOT TRAINED / DEMO ONLY: no valid trained checkpoint is configured.")
     device = device or _device()
     try:
+        if Path(checkpoint_path).suffix.lower()==".h5":
+            from .meso import load
+            try:
+                return load(checkpoint_path, device)
+            except ImportError as exc:
+                raise InferenceError("Install h5py to use the experimental video model.") from exc
         ck = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
         if not isinstance(ck, dict) or ck.get("format") not in SUPPORTED_FORMATS:
             raise ValueError("not a VeritasAI checkpoint (train with ml.train_head or ml.finetune)")
@@ -250,6 +256,21 @@ def analyse_video(video_path, checkpoint_path=None, progress=None, min_face_rati
 
     step("running_model")
     t = time.perf_counter()
+    if ck["format"] == "meso4-df":
+        # Skip absent faces and padded samples. A frame score cannot calibrate a clip.
+        with torch.inference_mode():
+            x = torch.from_numpy(track.faces[track.mask]).permute(0,3,1,2).float().div_(255)
+            scores = torch.sigmoid(-model(x.to(device))).flatten().cpu().tolist()
+        if not scores or not np.isfinite(scores).all():
+            return AnalysisOutcome(ResultState.ANALYSIS_FAILED, "No usable scores.", **base)
+        for row,score in zip((r for r in timeline if r["face"]),scores):
+            row["frame_score"] = round(score,6)
+        evaluation["frame_screen"] = {"mean":float(np.mean(scores)), "samples":len(scores)}
+        timings["model_ms"]=(time.perf_counter()-t)*1000
+        timings["total_ms"]=(time.perf_counter()-t0)*1000
+        return AnalysisOutcome(ResultState.INCONCLUSIVE,
+            "Experimental facial deepfake screen. No calibrated clip decision is available. Review the sampled faces.",
+            detector=track.detector, face=face,timeline=timeline,timings_ms=timings,video=vinfo,**base)
     faces = np.ascontiguousarray(jpeg_roundtrip(track.faces, cfg.jpeg_quality))     # identical to training strips
     x = torch.from_numpy(faces).permute(0, 3, 1, 2).unsqueeze(0).float().div_(255).to(device)
     f = torch.from_numpy(freq_features(faces, extras=bool(ck.get("freq_extras", False)))).unsqueeze(0).to(device)

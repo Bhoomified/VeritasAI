@@ -133,7 +133,14 @@
         {% endfor %}
       </div>
       <div class="legend"><span><i class="c-face"></i>Tracked face</span><span><i class="c-noface"></i>No usable face</span>{% if r.timeline.0.attention is not None %}<span><i class="c-attn"></i>Temporal attention weight</span>{% endif %}</div>
-      <p class="small muted">Attention shows which sampled frames the temporal model weighted most. It is not a localisation of manipulated frames.</p>
+      {% if r.evaluation.frame_screen %}
+      <h3>Face-swap screen · {{ r.evaluation.frame_screen.mean|num:3 }}</h3>
+      <p>Mean raw model output on usable frames. This is not a probability.</p>
+      <details><summary>View per-frame scores</summary>
+      {% for f in r.timeline %}{% if f.face %}
+      <div class="stream-row"><span>Frame {{ f.frame_index }}</span><meter min="0" max="1" value="{{ f.frame_score }}"></meter><strong>{{ f.frame_score|num:3 }}</strong></div>
+      {% endif %}{% endfor %}</details>
+      {% elif r.timeline.0.attention is not None %}<p class="small muted">Attention shows which sampled frames the temporal model weighted most. It is not a localisation of manipulated frames.</p>{% endif %}
     </section>
     {% endif %}
 

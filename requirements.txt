@@ -17,3 +17,4 @@ onnx>=1.16
 onnxruntime>=1.18
 onnxscript>=0.1
 reportlab>=4.2,<5
+h5py>=3.11,<4

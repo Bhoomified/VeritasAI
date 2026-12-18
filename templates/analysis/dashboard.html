@@ -27,7 +27,7 @@
 {% if model.available or not image_model.available %}
 <section class="card">
   <div class="card-head"><h3>Video detector</h3>
-    {% if model.available %}<span class="pill ok"><svg class="icon sm"><use href="#i-shield-check"/></svg>validated checkpoint</span>
+    {% if model.available %}<span class="pill ok"><svg class="icon sm"><use href="#i-shield-check"/></svg>{% if model.card.kind == "screen" %}Experimental · review required{% else %}validated checkpoint{% endif %}</span>
     {% else %}<span class="pill warn"><svg class="icon sm"><use href="#i-cpu-off"/></svg>unavailable</span>{% endif %}</div>
   {% if model.available %}
   <div class="kv">
@@ -35,7 +35,7 @@
     <span>Backbone / head</span><span>{{ model.card.backbone }} / {{ model.card.head }}</span>
     <span>Frames per video</span><span>{{ model.card.num_frames }}</span>
     <span>Calibration</span><span>{{ model.card.calibration_method }}</span>
-    <span>Test ROC-AUC</span><span>{{ model.card.test_roc_auc|num:3 }}</span>
+    {% if model.card.kind != "screen" %}<span>Test ROC-AUC</span><span>{{ model.card.test_roc_auc|num:3 }}</span>{% endif %}
     {% for name, auc in model.card.cross.items %}<span>{{ name }} ROC-AUC</span><span>{{ auc|num:3 }}</span>{% endfor %}
   </div>
   {% else %}

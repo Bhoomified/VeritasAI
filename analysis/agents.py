@@ -63,7 +63,8 @@ def audit(case, action, actor=None):
 def escalate(record):
     if record.result_state != "inconclusive" or record.status != "completed":
         return
-    case, created = Review.objects.get_or_create(record=record)
+    reason = record.report.get("message") or "Inconclusive evidence"
+    case, created = Review.objects.get_or_create(record=record, defaults={"reason": reason[:200]})
     if created:
         audit(case, "pending")
         enqueue(record.owner, "pending", record)

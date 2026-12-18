@@ -17,6 +17,7 @@
 <div class="notice warn">No validated detector is deployed. Uploads will return <em>Model Unavailable</em> without an authenticity score.</div>
 {% endif %}
 
+{% if model.card.kind == "screen" %}<p class="notice">Video · Meso4 checks the tracked face in up to 16 frames. Scores are experimental. Each scored clip goes to human review.</p>{% endif %}
 <div class="grid g-main">
   <form id="upload-form" class="card" method="post" enctype="multipart/form-data" action="{% url 'analysis:upload' %}"
         data-image-mb="{{ max_image_mb }}" data-max-mb="{{ max_upload_size_mb }}" data-ext="{{ extensions }}" novalidate>
