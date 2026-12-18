@@ -4,7 +4,7 @@
 <div class="page-head">
   <div><div class="eyebrow">Workspace</div><h1>Welcome, {{ user.username }}</h1>
     <p>Your analyses are private to this account.</p></div>
-  <a class="btn primary" href="{% url 'analysis:upload' %}"><svg class="icon"><use href="#i-upload"/></svg>Analyse a video</a>
+  <a class="btn primary" href="{% url 'analysis:upload' %}"><svg class="icon"><use href="#i-upload"/></svg>Analyse media</a>
 </div>
 
 <section class="card">
@@ -40,7 +40,16 @@
   </tbody></table></div>
   {% else %}
   <div class="empty"><svg class="icon"><use href="#i-film"/></svg><p>No analyses yet.</p>
-    <a class="btn primary" href="{% url 'analysis:upload' %}">Upload your first video</a></div>
+    <a class="btn primary" href="{% url 'analysis:upload' %}">Upload your first file</a></div>
   {% endif %}
+</section>
+<section class="card">
+{% if perms.analysis.verify_media %}<a class="btn" href="{% url 'analysis:reviews' %}">Review queue</a>{% endif %}
+<form method="post" action="{% url 'analysis:preferences' %}">{% csrf_token %}
+<label><input type="checkbox" name="alerts" {% if user.mail_pref.enabled %}checked{% endif %}> Email analysis and review updates</label>
+<button class="btn">Save preferences</button>
+{% if user.mail_pref.enabled %}{% if user.mail_pref.verified == user.email %}Confirmed{% else %}Awaiting confirmation{% endif %}{% endif %}
+</form>
+{% for a in agents %}<p class="small">{{ a.name }} v1 · {{ a.enabled|yesno:"enabled,disabled" }} · {{ a.total }} runs · {{ a.success }} succeeded · {{ a.failed }} failed · {{ a.pending }} pending · mean {{ a.mean|floatformat:3|default:"—" }} s · last {{ a.last|default:"—" }} · latest error {{ a.error|default:"—" }}</p>{% endfor %}
 </section>
 {% endblock %}

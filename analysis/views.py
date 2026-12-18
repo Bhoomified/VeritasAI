@@ -1,3 +1,9 @@
+from datetime import timedelta
+from django.contrib.auth.decorators import permission_required
+from django.core import signing
+from .models import Review, MailPreference
+from .agents import activity, enqueue, escalate, execution, transition
+from .reports import report_pdf
 import mimetypes
 
 from django.conf import settings
@@ -36,7 +42,7 @@ def dashboard(request):
     total, active = qs.count(), qs.filter(status__in=("queued", "processing")).count()
     undecided = total - active - counts.get("likely_authentic", 0) - counts.get("likely_manipulated", 0)
     return render(request, "analysis/dashboard.html", {
-        "recent": qs[:6], "total": total, "counts": counts, "active": active, "undecided": undecided,
+        "agents": activity() if request.user.is_staff else [], "recent": qs[:6], "total": total, "counts": counts, "active": active, "undecided": undecided,
         "model": active_model(), "formats": sorted(e.lstrip(".").upper() for e in ALLOWED_EXTENSIONS),
         "max_upload_size_mb": settings.MAX_UPLOAD_SIZE_MB,
     })
@@ -112,8 +118,10 @@ def status(request, pk):
 @login_required
 @require_GET
 def video(request, pk):
-    """Owner-only streaming of the uploaded video (media files are never served publicly)."""
-    r = _owned(request, pk)
+    allowed = Q(owner=request.user)
+    if request.user.has_perm("analysis.verify_media"):
+        allowed |= Q(review__reviewer=request.user, review__status="assigned")
+    r = get_object_or_404(AnalysisRecord.objects.filter(allowed), pk=pk)
     if not r.video or r.video_deleted_at:
         raise Http404
     try:
@@ -161,3 +169,67 @@ def delete_record(request, pk):
     record.delete()
     messages.success(request, "Analysis and uploaded video deleted.")
     return redirect("analysis:history")
+
+
+@login_required
+@require_POST
+def preferences(request):
+    pref, _ = MailPreference.objects.get_or_create(user=request.user)
+    pref.enabled = request.POST.get("alerts") == "on"
+    pref.save()
+    if pref.enabled and (not pref.verified or pref.verified != request.user.email):
+        enqueue(request.user, "verify")
+        messages.info(request, "Check your account email to confirm alerts.")
+    return redirect("analysis:dashboard")
+
+
+@login_required
+def verify(request, token):
+    try:
+        data = signing.loads(token, salt="mail", max_age=86400)
+    except signing.BadSignature:
+        raise Http404
+    if data != [request.user.pk, request.user.email]:
+        raise Http404
+    if request.method == "POST":
+        MailPreference.objects.filter(user=request.user, enabled=True).update(verified=request.user.email)
+        messages.success(request, "Email confirmed.")
+        return redirect("analysis:dashboard")
+    return render(request, "analysis/verify.html")
+
+
+@login_required
+@permission_required("analysis.verify_media", raise_exception=True)
+def reviews(request):
+    cases = Review.objects.exclude(record__owner=request.user).filter(
+        Q(status="pending") | Q(status="assigned", reviewer=request.user)).select_related("record")
+    if request.method == "POST":
+        case = get_object_or_404(cases, pk=request.POST.get("case") or 0)
+        transition(request.user, case.pk, request.POST.get("action"), request.POST.get("notes", ""))
+        return redirect("analysis:reviews")
+    return render(request, "analysis/reviews.html", {"cases": cases, "choices": Review.DECISIONS,
+                  "stale": timezone.now() - timedelta(hours=48)})
+
+
+@login_required
+@require_POST
+def request_review(request, pk):
+    r = _owned(request, pk)
+    if r.result_state != "inconclusive":
+        raise Http404
+    with execution("review"):
+        escalate(r)
+    return redirect("analysis:detail", pk=pk)
+
+
+@login_required
+@require_GET
+def pdf(request, pk):
+    record = _owned(request, pk)
+    if record.is_active:
+        raise Http404
+    with execution("report"):
+        content = report_pdf(record)
+    response = FileResponse(content, as_attachment=True, filename=f"VeritasAI-{pk}.pdf")
+    response["Cache-Control"] = "private, no-store"
+    return response

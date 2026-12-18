@@ -14,6 +14,14 @@
     {% endif %}
   </div>
 </div>
+{% if not record.is_active %}
+<section class="card">
+<a class="btn" href="{% url 'analysis:pdf' record.pk %}">Download forensic PDF</a>
+{% if record.review %}<p>Human review · {{ record.review.get_status_display }} · {{ record.review.updated }}</p><p>{{ record.review.notes }}</p>
+{% elif record.result_state == 'inconclusive' %}<form method="post" action="{% url 'analysis:request_review' record.pk %}">{% csrf_token %}<button class="btn">Request review</button></form>{% endif %}
+{% for job in record.delivery_set.all %}{% if job.user_id == user.pk %}<p class="small">Email · {{ job.event }} · {{ job.status }}</p>{% endif %}{% endfor %}
+</section>
+{% endif %}
 
 {% if record.is_active %}
 {# ---------------- live progress: stages come from the server, never simulated ---------------- #}

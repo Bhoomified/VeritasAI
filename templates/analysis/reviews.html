@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% load veritas %}
+{% block content %}
+<h1>Human verification</h1>
+{% for c in cases %}
+<form class="card" method="post">{% csrf_token %}
+<input type="hidden" name="case" value="{{ c.pk }}">
+<h3>Case #{{ c.pk }} · {{ c.record.media_type }} · {{ c.get_status_display }}</h3>
+<p>{{ c.reason }} · {{ c.updated }} {% if c.updated < stale %}· Overdue{% endif %}</p>
+{% if not c.record.video %}Media removed. Review unavailable.
+{% elif c.status == "pending" %}<button class="btn">Claim review</button><input type="hidden" name="action" value="assigned">
+{% else %}
+{% if c.record.media_type == "image" %}<img class="player" alt="Review evidence" src="{% url 'analysis:video' c.record_id %}">
+{% else %}<video class="player" controls preload="none" src="{% url 'analysis:video' c.record_id %}"></video>{% endif %}
+<p>{{ c.record.model_version }} · {{ c.record.get_result_state_display }}</p>
+{% for sentence in c.record.report.explanation.sentences %}<p>{{ sentence }}</p>{% endfor %}
+<label>Supporting notes <textarea name="notes" required maxlength="4000"></textarea></label>
+{% for key,label in choices.items %}<button class="btn" name="action" value="{{ key }}">{{ label }}</button>{% endfor %}
+{% endif %}</form>{% empty %}<p>No open cases.</p>{% endfor %}
+{% endblock %}

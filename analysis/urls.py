@@ -4,6 +4,11 @@ from . import views
 
 app_name = "analysis"
 urlpatterns = [
+    path("reviews/", views.reviews, name="reviews"),
+    path("alerts/", views.preferences, name="preferences"),
+    path("verify/<str:token>/", views.verify, name="verify"),
+    path("analysis/<int:pk>/review/", views.request_review, name="request_review"),
+    path("analysis/<int:pk>/report.pdf", views.pdf, name="pdf"),
     path("", views.landing, name="landing"),
     path("research/", views.research, name="research"),
     path("dashboard/", views.dashboard, name="dashboard"),
