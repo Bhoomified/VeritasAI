@@ -91,18 +91,21 @@ def views(image):
         for t in np.split(row, n, axis=1)
     ]
     local = np.stack([np.r_[f, r] for f, r, _, _ in tiles])
-    detector = cv2.CascadeClassifier(
-        cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-    )
-    boxes = sorted(
-        detector.detectMultiScale(a, 1.1, 5, minSize=(32, 32)), key=lambda b: -b[2]
-    )[:4]
+    boxes = []
+    if hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data"):
+        detector = cv2.CascadeClassifier(
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+        )
+        boxes = sorted(
+            detector.detectMultiScale(a, 1.1, 5, minSize=(32, 32)), key=lambda b: -b[2]
+        )[:4]
     crops = [small[y : y + d, x : x + c] for x, y, c, d in boxes]
     blur = float(cv2.Laplacian(a, cv2.CV_32F).var())
     info = dict(
         width=w,
         height=h,
         faces=len(crops),
+        face_available=hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data"),
         blur=round(blur, 2),
         residual_sd=round(float(noise[0]), 3),
         high_frequency=round(float(freq[2]), 4),
@@ -195,9 +198,11 @@ def decide(spec, heads, values, info):
     top = int(scores.argmax())
     votes = {n: labels[int(z.argmax())] for n, z in parts.items() if n in values}
     reasons = []
+    if "face" in heads["branches"] and not info.get("face_available"):
+        reasons.append("Face component unavailable in this OpenCV build")
     if info["poor"]:
         reasons.append("Low resolution or weak detail")
-    if scores[top] < spec["minimum"]:
+    if scores[top] < spec["minimum"] or spec["minimum"] == 1:
         reasons.append("Below validation cutoff")
     if (
         len(set(votes.values())) > 1
@@ -233,6 +238,16 @@ def load_bundle(folder, device="cpu", testing=False):
     ):
         raise ValueError("Research only")
     heads = json.loads((root / "heads.json").read_text())
+    report = json.loads((root / "metrics.json").read_text())["fusion"]
+    if (
+        report["n"] < 1
+        or not 0 <= report["accuracy"] <= 1
+        or not spec["datasets"]
+        or len(spec["split_sha256"]) != 64
+    ):
+        raise ValueError("Missing evaluation evidence")
+    if not testing and spec["minimum"] >= 1:
+        raise ValueError("No selected operating point")
     net = encoder(False)
     net.load_state_dict(
         torch.load(root / "encoder.pt", map_location="cpu", weights_only=True)
