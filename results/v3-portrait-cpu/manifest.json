@@ -1,0 +1,75 @@
+{
+  "schema": "veritas-image-v3-b0-224-jpeg90-fft64-r2",
+  "architecture": "ImageNet EfficientNet-B0, standardized logistic heads, logistic stack",
+  "input_rgb": [
+    224,
+    224,
+    3
+  ],
+  "feature_order": [
+    "whole",
+    "frequency",
+    "noise",
+    "patch",
+    "face"
+  ],
+  "device": "cpu",
+  "preprocessing": {
+    "face_margin": 1.25,
+    "jpeg": 90,
+    "patch_sizes": [
+      128,
+      224,
+      256
+    ]
+  },
+  "calibration": "temperature",
+  "limitations": [
+    "Domain dependent",
+    "No mask or generator identification"
+  ],
+  "parameters": 4007548,
+  "configuration": {
+    "face_margin": 1.25,
+    "source": {
+      "v3.py": "664fcefb6ca11254d3ee982a79adffba3d04ca7589221b51eb0618f7ca5c6f82",
+      "v3_data.py": "750a9af760c410dc7adc0933e10c8789f1d2380b88f939481564cc9b88ea2da9",
+      "v3_train.py": "f4d23c391c954950bf5b7c7f5cb34640d07e216560af0d69e412e378fc847951",
+      "v3_eval.py": "74ccf1c620f77fa03b45fd1c38f8d03b9b09bb41228f91e0eb4f8e421066a808"
+    },
+    "seed": 42,
+    "batch": 16,
+    "mode": "balanced",
+    "epochs": 0,
+    "patience": 4,
+    "opencv": "4.14.0",
+    "torch": "2.8.0+cpu",
+    "amp": false,
+    "split": "ac76b57cfbaa4fa9fe612b033b0098aefb04e04134d60a3ca487ed6cb7d24152"
+  },
+  "configuration_sha256": "1e3cf76ca45e7c6466c68f42d86cc90e97448a06fc610df7f509e15290ef62a1",
+  "labels": [
+    "camera",
+    "generated"
+  ],
+  "mode": "balanced",
+  "temperature": 0.6738928081654986,
+  "minimum": 0.55,
+  "seed": 42,
+  "amp": false,
+  "datasets": [
+    "HeadshotClassification"
+  ],
+  "split_sha256": "ac76b57cfbaa4fa9fe612b033b0098aefb04e04134d60a3ca487ed6cb7d24152",
+  "date": "2026-12-18T16:07:44.285563+00:00",
+  "eligible": true,
+  "branch_temperature": {
+    "whole": 2.018069422563313,
+    "frequency": 0.9804873908614623,
+    "noise": 0.6619196959039246,
+    "patch": 0.9578860364635227,
+    "face": 2.472594362400718
+  },
+  "elapsed_seconds": 594.7072952689999,
+  "peak_cuda_bytes": null
+}

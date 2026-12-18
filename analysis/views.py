@@ -1,7 +1,8 @@
-from datetime import timedelta
+from datetime import timedelta, date
 from django.contrib.auth.decorators import permission_required
 from django.core import signing
-from .models import Review, MailPreference
+from .models import Review, MailPreference, Delivery
+from django.core.cache import cache
 from .agents import activity, enqueue, escalate, execution, transition
 from .reports import report_pdf
 import mimetypes
@@ -10,7 +11,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Avg, Count, Q
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -46,6 +47,13 @@ def dashboard(request):
     total, active = qs.count(), qs.filter(status__in=("queued", "processing")).count()
     undecided = total - active - counts.get("likely_authentic", 0) - counts.get("likely_manipulated", 0)
     return render(request, "analysis/dashboard.html", {
+        "forensic_counts":qs.aggregate(
+            camera=Count("id",filter=Q(report__forensics__category="camera")),
+            generated=Count("id",filter=Q(report__forensics__category="generated")),
+            edited=Count("id",filter=Q(report__forensics__category="edited")),
+            pending=Count("id",filter=Q(review__status__in=("pending","assigned"))),
+            duration=Avg("processing_duration")),
+        "mail_mode":settings.DEMO_MAIL, "latest_mail":Delivery.objects.filter(user=request.user).order_by("-pk").first(),
         "agents": activity() if request.user.is_staff else [], "recent": qs[:6], "total": total, "counts": counts, "active": active, "undecided": undecided,
         **_detectors(), "formats": sorted(e.lstrip(".").upper() for e in ALLOWED_EXTENSIONS),
         "max_upload_size_mb": settings.MAX_UPLOAD_SIZE_MB,
@@ -93,9 +101,23 @@ def history(request):
         qs = qs.filter(result_state=state)
     elif state == "active":
         qs = qs.filter(status__in=("queued", "processing"))
+    sort=request.GET.get("sort","newest")
+    order={"oldest":"created_at","name":"original_filename","duration":"-processing_duration"}.get(sort,"-created_at")
+    day=request.GET.get("day","")
+    if day:
+        try:
+            qs=qs.filter(created_at__date=date.fromisoformat(day))
+        except ValueError:
+            day=""
+    category=request.GET.get("category","")
+    if category in ("camera","edited","generated","inconclusive"):
+        qs=qs.filter(report__forensics__category=category)
+    query=request.GET.copy()
+    query.pop("page",None)
+    qs=qs.order_by(order,"-pk")
     page = Paginator(qs, 10).get_page(request.GET.get("page"))
     return render(request, "analysis/history.html", {"page": page, "q": q, "state": state,
-                                                     "states": AnalysisRecord.STATE_CHOICES})
+                                                     "states": AnalysisRecord.STATE_CHOICES,"sort":sort,"day":day,"category":category,"filters":query.urlencode()})
 
 
 @login_required
@@ -183,7 +205,10 @@ def preferences(request):
     pref.save()
     if pref.enabled and (not pref.verified or pref.verified != request.user.email):
         enqueue(request.user, "verify")
-        messages.info(request, "Check your account email to confirm alerts.")
+        if settings.DEMO_MAIL == "preview":
+            messages.info(request,"Open Demo inbox in a few seconds to confirm local previews.")
+        else:
+            messages.info(request, "Check your account email to confirm alerts.")
     return redirect("analysis:dashboard")
 
 
@@ -240,3 +265,68 @@ def pdf(request, pk):
     response = FileResponse(content, as_attachment=True, filename=f"VeritasAI-{pk}.pdf")
     response["Cache-Control"] = "private, no-store"
     return response
+
+
+@login_required
+@require_GET
+def report_json(request, pk):
+    record = _owned(request, pk)
+    if record.is_active:
+        raise Http404
+    with execution("report"):
+        response = JsonResponse({"id": record.pk, "stored_sha256": record.file_hash,
+                                 "state": record.result_state, "report": record.report})
+    response["Content-Disposition"] = f'attachment; filename="VeritasAI-{pk}.json"'
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@login_required
+@require_GET
+def demo_inbox(request):
+    if settings.DEMO_MAIL != "preview" or settings.EMAIL_BACKEND != "django.core.mail.backends.dummy.EmailBackend":
+        raise Http404
+    notes=[]
+    jobs=Delivery.objects.filter(user=request.user,address=request.user.email).order_by("-pk")[:30]
+    for job in jobs:
+        payload=cache.get(f"demo-message:{request.user.pk}:{job.pk}")
+        if payload and job.status=="previewed":
+            subject,body=payload
+            prefix=settings.PUBLIC_ORIGIN+"/"
+            before,sep,after=body.partition(prefix)
+            link=None
+            # Link only destinations created by the outbox, never arbitrary filename text.
+            if sep and job.event=="verify" and after.startswith("verify/"):
+                link="/"+after.strip()
+                body=before
+            elif job.record_id and job.record.owner_id==request.user.pk:
+                from django.urls import reverse
+                link=reverse("analysis:detail",args=[job.record_id])
+            notes.append(dict(subject=subject,body=body,url=link,job=job))
+    return render(request,"analysis/demo_inbox.html",{"notes":notes})
+
+
+@login_required
+@require_POST
+def reanalyse(request,pk):
+    from django.core.files import File
+    source=_owned(request,pk)
+    if not source.video or source.video_deleted_at or source.is_active:
+        raise Http404
+    if upload_quota_exceeded(request.user) or active_analyses(request.user)>=settings.MAX_ACTIVE_ANALYSES:
+        messages.error(request,"Wait for the current analysis or upload limit to clear.")
+        return redirect("analysis:detail",pk=pk)
+    # Copy the already sanitised file. A new independent record keeps both reports
+    # valid and deletion of either upload cannot break the other.
+    clone=AnalysisRecord(owner=request.user,media_type=source.media_type,container=source.container,
+        original_filename=source.original_filename,file_hash=source.file_hash,file_size=source.file_size,
+        report={k:source.report[k] for k in ("metadata","video") if k in source.report})
+    if clone.media_type=="image":
+        clone.report["mode"]="detailed" if settings.VERITAS_MODEL_DIR else "portrait"
+    try:
+        with source.video.open("rb") as f:
+            clone.video.save(source.video.name.split("/")[-1],File(f),save=True)
+    except FileNotFoundError:
+        raise Http404
+    orchestrator.submit(clone)
+    return redirect("analysis:detail",pk=clone.pk)

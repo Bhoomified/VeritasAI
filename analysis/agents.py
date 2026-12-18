@@ -50,7 +50,7 @@ def enqueue(user, event, record=None):
     if event != "verify" and not MailPreference.objects.filter(
             user=user, enabled=True, verified=user.email).exists():
         return
-    ref = record.pk if record else int(time.time() // 3600)
+    ref = record.pk if record else int(time.time() // 60)
     Delivery.objects.get_or_create(key=f"{user.pk}:{ref}:{event}", defaults=dict(
         user=user, address=user.email, record=record, event=event, due=timezone.now()))
 
@@ -63,7 +63,8 @@ def audit(case, action, actor=None):
 def escalate(record):
     if record.result_state != "inconclusive" or record.status != "completed":
         return
-    case, created = Review.objects.get_or_create(record=record)
+    reason = record.report.get("message") or "Inconclusive evidence"
+    case, created = Review.objects.get_or_create(record=record, defaults={"reason": reason[:200]})
     if created:
         audit(case, "pending")
         enqueue(record.owner, "pending", record)

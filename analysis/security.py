@@ -61,11 +61,12 @@ IMAGE_FORMATS = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG"}
 ALLOWED_EXTENSIONS.update(IMAGE_FORMATS)
 
 
-def clean_image(upload, fmt):
+def clean_image(upload, fmt, lossless=False):
     """Decode fully and re-encode only oriented pixels, with no original metadata."""
     from io import BytesIO
     from django.core.files.uploadedfile import SimpleUploadedFile
     from PIL import Image, ImageOps
+    from .provenance import inspect_credentials
 
     limit = settings.MAX_IMAGE_MB * 1024**2
     mime = "image/" + fmt.lower()
@@ -78,13 +79,29 @@ def clean_image(upload, fmt):
         im.verify()
     upload.seek(0)
     with Image.open(upload, formats=[fmt]) as im:
+        # Do not persist camera identifiers, location, free text or original bytes.
+        hints = {"exif": bool(im.info.get("exif")), "xmp": any("xmp" in key.lower() for key in im.info),
+                 "format": fmt, "credentials": "Signature not verified"}
+        # Only presence indicators leave this parser. Never retain free text or GPS.
+        tags=im.getexif()
+        hints.update(camera_tags=bool(tags.get(271) or tags.get(272)),software_tag=bool(tags.get(305)),
+                     creation_tag=bool(tags.get(306)),iptc=bool(im.info.get("photoshop")),
+                     generation_hint=bool({"parameters","prompt","workflow"} & set(im.info)))
         pixels = ImageOps.exif_transpose(im).convert("RGB")
         pixels.info.clear()
         buf = BytesIO()
-        pixels.save(buf, fmt, quality=95)
+        if lossless:
+            # Lossless sanitized copy for pixel parity with v3 training.
+            pixels.save(buf,"PNG")
+        else:
+            pixels.save(buf, fmt, quality=95)
     if buf.tell() > limit:
         raise ValueError
-    return SimpleUploadedFile(upload.name, buf.getvalue(), content_type=mime)
+    cleaned = SimpleUploadedFile(upload.name + ".png" if lossless else upload.name,
+                                 buf.getvalue(), content_type="image/png" if lossless else mime)
+    hints["credentials"] = inspect_credentials(upload, mime)
+    cleaned.hints = hints
+    return cleaned
 
 
 def check_video(upload):

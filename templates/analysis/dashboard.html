@@ -7,7 +7,12 @@
   <a class="btn primary" href="{% url 'analysis:upload' %}"><svg class="icon"><use href="#i-upload"/></svg>Analyse media</a>
 </div>
 
-{% if image_model.available %}
+{% if image_model.multi %}
+<section class="card"><div class="card-head"><h3>Image evidence</h3><span class="pill ok">Loaded</span></div>
+<p>{{ image_model.version }}</p><div class="kv"><span>Models</span><span>{{ image_model.branches|join:", " }}</span>
+<span>Labels</span><span>{{ image_model.labels|join:", " }}</span><span>Review below</span><span>{{ image_model.cutoff|pct:1 }}</span></div>
+<a href="{% url 'analysis:upload' %}" class="btn">Analyse an image</a></section>
+{% elif image_model.available %}
 <section class="card">
   <div class="card-head"><h3>Portrait detector</h3><span class="pill ok"><span class="dot"></span>Ready</span></div>
   <div class="kv">
@@ -22,7 +27,7 @@
 {% if model.available or not image_model.available %}
 <section class="card">
   <div class="card-head"><h3>Video detector</h3>
-    {% if model.available %}<span class="pill ok"><svg class="icon sm"><use href="#i-shield-check"/></svg>validated checkpoint</span>
+    {% if model.available %}<span class="pill ok"><svg class="icon sm"><use href="#i-shield-check"/></svg>{% if model.card.kind == "screen" %}Experimental · review required{% else %}validated checkpoint{% endif %}</span>
     {% else %}<span class="pill warn"><svg class="icon sm"><use href="#i-cpu-off"/></svg>unavailable</span>{% endif %}</div>
   {% if model.available %}
   <div class="kv">
@@ -30,7 +35,7 @@
     <span>Backbone / head</span><span>{{ model.card.backbone }} / {{ model.card.head }}</span>
     <span>Frames per video</span><span>{{ model.card.num_frames }}</span>
     <span>Calibration</span><span>{{ model.card.calibration_method }}</span>
-    <span>Test ROC-AUC</span><span>{{ model.card.test_roc_auc|num:3 }}</span>
+    {% if model.card.kind != "screen" %}<span>Test ROC-AUC</span><span>{{ model.card.test_roc_auc|num:3 }}</span>{% endif %}
     {% for name, auc in model.card.cross.items %}<span>{{ name }} ROC-AUC</span><span>{{ auc|num:3 }}</span>{% endfor %}
   </div>
   {% else %}
@@ -47,6 +52,8 @@
 </div>
 
 <section class="card">
+  <p>{{ forensic_counts.pending }} open reviews · Average processing time {{ forensic_counts.duration|num:2 }} s</p>
+  {% if image_model.multi %}<p>Whole-image decisions · Camera {{ forensic_counts.camera }} · Generated {{ forensic_counts.generated }} · Edited {{ forensic_counts.edited }}</p>{% endif %}
   <div class="card-head"><h3>Recent analyses</h3><a class="btn ghost sm" href="{% url 'analysis:history' %}">View all<svg class="icon sm"><use href="#i-arrow-right"/></svg></a></div>
   {% if recent %}
   <div class="table-wrap"><table>{% include "partials/record_head.html" %}<tbody>
@@ -59,6 +66,11 @@
 </section>
 <section class="card">
 {% if perms.analysis.verify_media %}<a class="btn" href="{% url 'analysis:reviews' %}">Review queue</a>{% endif %}
+<div class="card-head"><h3>Notification agent</h3>
+{% if mail_mode == "preview" %}<a class="btn" href="{% url 'analysis:demo_inbox' %}">Demo inbox</a>
+{% elif mail_mode == "gmail" %}<span class="pill ok">Gmail · live delivery</span>{% endif %}</div>
+{% if mail_mode == "preview" %}<p class="muted small">Local preview only. Enable updates, then open Demo inbox to confirm. No email leaves this computer.</p>{% endif %}
+{% if latest_mail %}<p class="small">Latest event · {{ latest_mail.event }} · {{ latest_mail.status }}{% if latest_mail.errors %} · {{ latest_mail.errors.0.1|default:"Check the connection" }}{% endif %}</p>{% endif %}
 <form method="post" action="{% url 'analysis:preferences' %}">{% csrf_token %}
 <label><input type="checkbox" name="alerts" {% if user.mail_pref.enabled %}checked{% endif %}> Email analysis and review updates</label>
 <button class="btn">Save preferences</button>

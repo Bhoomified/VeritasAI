@@ -32,6 +32,17 @@ def grounded_explanation(report: dict) -> dict:
     """Return {"generator", "decides", "state", "sentences", "facts"} built only from `report`."""
     state = report.get("state", "")
     facts: dict = {"state": state}
+    screen=report.get("evaluation",{}).get("frame_screen")
+    if screen:
+        lines=[f"Meso4 averaged {screen['samples']} face scores. Mean raw score {screen['mean']:.3f}.",
+               "Higher scores indicate more resemblance to face swaps. Temporal manipulation and full video generation were not assessed."]
+        return {"generator":GENERATOR,"decides":False,"state":state,"facts":dict(facts,**screen),"sentences":lines}
+    if report.get("forensics"):
+        ev = report["forensics"]
+        lines = [report["message"], *ev["reasons"],
+                 f"Validation cutoff {ev['cutoff']:.2%}. Score distribution depends on the training domains.",
+                 "Training sources: " + ", ".join(ev["scope"])]
+        return {"generator": GENERATOR, "decides": False, "state": state, "facts": facts, "sentences": lines}
     s: list[str] = []
     p, thr, band = report.get("probability_fake"), report.get("threshold"), report.get("band")
     face = report.get("face") or {}

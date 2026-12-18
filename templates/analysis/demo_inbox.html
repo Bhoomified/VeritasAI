@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Demo inbox{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="eyebrow">Notification agent · local only</div><h1>Demo inbox</h1>
+<p>These previews stay in memory for up to 24 hours or until the server stops. Refresh after a few seconds for new messages.</p></div>
+<a class="btn" href="{% url 'analysis:demo_inbox' %}">Refresh</a></div>
+<div class="stack">
+{% for note in notes %}
+<article class="card">
+<div class="card-head"><h3>{{ note.subject }}</h3><span class="pill info">{{ note.job.updated|date:"H:i:s" }}</span></div>
+<p class="small muted">To {{ user.email }}</p>
+<p>{{ note.body|linebreaksbr }}</p>
+{% if note.url %}<a class="btn primary" href="{{ note.url }}">{% if note.job.event == 'verify' %}Confirm alerts{% else %}Open report{% endif %}</a>{% endif %}
+</article>
+{% empty %}<section class="card"><h3>No previews yet</h3><p>Save your email preferences on the dashboard. If the server restarted, request confirmation again after a minute.</p><a class="btn" href="{% url 'analysis:dashboard' %}">Dashboard</a></section>{% endfor %}
+</div>
+{% endblock %}

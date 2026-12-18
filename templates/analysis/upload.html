@@ -4,7 +4,10 @@
 <div class="page-head"><div><div class="eyebrow">New analysis</div><h1>Upload an image or video</h1>
   <p>{{ formats|join:", " }} · images {{ max_image_mb }} MB · videos {{ max_upload_size_mb }} MB · {{ quota }} uploads per hour</p></div></div>
 
-{% if image_model.available %}
+{% if image_model.multi %}
+<div class="notice"><div><strong>Whole-image analysis ready</strong>
+<p>Upload a JPEG or PNG. A face is optional. The report compares {{ image_model.branches|join:", " }} evidence. Uncertain cases go to review.</p></div></div>
+{% elif image_model.available %}
 <div class="notice"><svg class="icon"><use href="#i-shield-check"/></svg><div><strong>Portrait detector ready.</strong>
   Choose a JPG or PNG with one clear face. Only the largest detected face is analysed.
   {% if not model.available %}Video scoring is offline.{% endif %}</div></div>
@@ -14,11 +17,21 @@
 <div class="notice warn">No validated detector is deployed. Uploads will return <em>Model Unavailable</em> without an authenticity score.</div>
 {% endif %}
 
+{% if model.card.kind == "screen" %}<p class="notice">Video · Meso4 checks the tracked face in up to 16 frames. Scores are experimental. Each scored clip goes to human review.</p>{% endif %}
 <div class="grid g-main">
   <form id="upload-form" class="card" method="post" enctype="multipart/form-data" action="{% url 'analysis:upload' %}"
         data-image-mb="{{ max_image_mb }}" data-max-mb="{{ max_upload_size_mb }}" data-ext="{{ extensions }}" novalidate>
     {% csrf_token %}
     {% include "partials/form_errors.html" %}
+    {% if image_model.multi and image_model.legacy %}
+    <label for="analysis-mode">Image analysis mode</label>
+    <select id="analysis-mode" name="mode">
+      <option value="detailed">Detailed · whole image, faces and forensic evidence</option>
+      <option value="portrait">Quick · largest face only</option>
+      <option value="compare">Research · detailed results and the separate portrait baseline</option>
+    </select>
+    <p class="small muted">Video files always use the separate video pipeline.</p>
+    {% endif %}
     <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-describedby="drop-help">
       <svg class="icon big" aria-hidden="true"><use href="#i-upload"/></svg>
       <div><strong>Drop an image or video here</strong> or click to choose a file</div>
@@ -47,8 +60,8 @@
       <ol class="stepper">
         <li><span class="ix">1</span>Server checks size, extension and file signature</li>
         <li><span class="ix">2</span>One image or 16 sampled video frames</li>
-        <li><span class="ix">3</span>Locate the largest face or track a face in video</li>
-        <li><span class="ix">4</span>Score the detected face</li>
+        <li><span class="ix">3</span>{% if image_model.multi %}Inspect available image regions or track a face in video{% else %}Locate the largest face or track a face in video{% endif %}</li>
+        <li><span class="ix">4</span>Run the selected detector</li>
         <li><span class="ix">5</span>Report the result or flag it for review</li>
       </ol>
     </section>

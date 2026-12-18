@@ -1,0 +1,5 @@
+# Image branch change record
+
+Base main 9105da6. Original reports and video experiments remain historical. No removals or schema changes. New code covers grouped splits, B0 transfer and feature caching, logistic stacking, calibration, review, controlled installation, image reporting and training exports. Run scripts/build_kaggle.py after changing shared training modules. Run scripts/smoke_v3.py separately from the Django suite. See RESEARCH_LIMITATIONS.md for incomplete work.
+
+The follow-up adds a native-window r2 feature schema and matching trainer, a checked private CPU pilot, direct NVIDIA workstation entry points, notebook stage selection, local previews and optional Gmail, experimental video scoring, branch-level reports, owner-scoped visualizations, history controls and parity tests. The experimental r1 research layout is incompatible with r2. Keep old files in a separate directory. Legacy portrait and native video checkpoints retain their own loaders. No new database migrations are needed.
