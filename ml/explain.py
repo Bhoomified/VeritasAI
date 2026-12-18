@@ -40,7 +40,7 @@ def grounded_explanation(report: dict) -> dict:
     if state in DECIDED or state == "inconclusive":
         facts.update(probability_fake=p, threshold=thr, band=band, calibrated=bool(report.get("calibrated")))
         kind = "calibrated probability of manipulation" if report.get("calibrated") else "uncalibrated model score"
-        s.append(f"The model's {kind} for this video is {_pct(p, 1)}.")
+        s.append(f"The model's {kind} for this upload is {_pct(p, 1)}.")
         lo, hi = max(0.0, thr - band), min(1.0, thr + band)
         facts.update(band_low=lo, band_high=hi)
         if state == "inconclusive":
@@ -52,12 +52,14 @@ def grounded_explanation(report: dict) -> dict:
             s.append(f"This is {side} the decision threshold {_pct(thr, 1)} and outside the inconclusive range "
                      f"{_pct(lo, 1)}–{_pct(hi, 1)}, so the result is reported as "
                      f"\"{'likely manipulated' if state == 'likely_manipulated' else 'likely authentic'}\".")
+    elif state == "insufficient_faces" and report.get("media_type") == "image":
+        s.append("No suitable face was found. No score was computed.")
     elif state == "insufficient_faces":
         facts["face_ratio"] = face.get("face_ratio")
         s.append(f"A usable face was found in {_pct(face.get('face_ratio') or 0)} of the sampled frames, which is below "
                  f"the minimum the model was validated for, so no score was computed.")
     else:
-        s.append("No model score was produced for this video, so there is nothing to explain beyond the message above.")
+        s.append("No model score was produced for this upload, so there is nothing to explain beyond the message above.")
 
     if face.get("face_ratio") is not None and state != "insufficient_faces":
         facts["face_ratio"] = face["face_ratio"]
@@ -71,13 +73,13 @@ def grounded_explanation(report: dict) -> dict:
         top = max(gates, key=gates.get)
         facts["gates"] = gates
         s.append(f"The fusion layer gave the most weight to the {STREAM_NAMES.get(top, top)} stream "
-                 f"({_pct(gates[top])}). Gate weights describe how the model combined its inputs for this video; "
+                 f"({_pct(gates[top])}). Gate weights describe how the model combined its inputs for this upload; "
                  f"they are not evidence that a particular region or frame was edited.")
 
     if ev.get("test_roc_auc") is not None:
         facts.update(test_roc_auc=ev["test_roc_auc"], test_dataset=ev.get("dataset", ""))
         s.append(f"On its held-out test set ({ev.get('dataset') or 'see the research page'}) this model reached a ROC-AUC "
-                 f"of {float(ev['test_roc_auc']):.3f}; it can be wrong, especially on videos unlike its training data.")
+                 f"of {float(ev['test_roc_auc']):.3f}; it can be wrong, especially on inputs unlike its training data.")
     if state in DECIDED or state == "inconclusive":
         s.append("This is statistical evidence from one detector, not proof, and it does not show which frames or "
                  "pixels were manipulated.")

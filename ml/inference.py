@@ -80,6 +80,8 @@ class AnalysisOutcome:
     device: str = "cpu"
     evaluation: dict = field(default_factory=dict)       # held-out metrics of the checkpoint (for explanations)
 
+    calibration: dict = field(default_factory=dict)
+
     def to_dict(self):
         d = asdict(self)
         d["state"] = self.state.value
@@ -91,6 +93,8 @@ def decide(p, threshold, band, face_ratio, min_face_ratio=MIN_FACE_RATIO) -> Res
     """Pure decision policy (unit-tested)."""
     if face_ratio < min_face_ratio:
         return ResultState.INSUFFICIENT_FACES
+    if not (0 <= p <= 1 and 0 <= threshold <= 1 and 0 <= band <= 1):
+        raise ValueError("Invalid decision policy or score")
     if abs(p - threshold) < band:
         return ResultState.INCONCLUSIVE
     return ResultState.LIKELY_MANIPULATED if p >= threshold else ResultState.LIKELY_AUTHENTIC
@@ -243,7 +247,7 @@ def analyse_video(video_path, checkpoint_path=None, progress=None, min_face_rati
 
     step("calibrating")
     calib = ck.get("calibration") or ({"method": "temperature", "temperature": ck["temperature"]} if "temperature" in ck else {})
-    calibrated = bool(calib) and calib.get("method") != "none" and ck.get("calibrated", True)
+    calibrated = bool(calib) and calib.get("method") in ("platt", "temperature") and ck.get("calibrated", True)
     from .evaluation import apply_calibration
     p = float(apply_calibration([z], calib)[0])
     thr = float(ck.get("threshold", 0.5))
@@ -256,7 +260,7 @@ def analyse_video(video_path, checkpoint_path=None, progress=None, min_face_rati
     if face["multi_face_frames"]:
         msg += f" Note: multiple faces appeared in {face['multi_face_frames']} sampled frames; only the tracked face was analysed."
     return AnalysisOutcome(state, msg, round(p, 6), calibrated, thr, band, round(abs(p - thr), 6), detector=track.detector,
-                           face=face, streams=streams, timeline=timeline, timings_ms=timings, video=vinfo, **base)
+                           calibration=calib, face=face, streams=streams, timeline=timeline, timings_ms=timings, video=vinfo, **base)
 
 
 # ---------------------------------------------------------------- backward-compatible API

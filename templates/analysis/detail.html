@@ -61,6 +61,7 @@
           <div class="stat"><div class="value">{{ record.probability_fake|pct:1 }}</div></div></div>
         {% if record.confidence is not None %}<div class="right"><div class="kicker">Confidence in this result</div><div class="stat"><div class="value">{{ record.confidence|pct:0 }}</div></div></div>{% endif %}
       </div>
+      {% if r.probability_real != None %}<p class="small muted">Calibrated authenticity {{ r.probability_real|pct:1 }} · {{ r.calibration.method }}</p>{% endif %}
       <div class="meter" role="img" aria-label="Score {{ record.probability_fake|pct:1 }}; threshold {{ record.threshold|pct:1 }}; inconclusive band ±{{ r.band|pct:1 }}">
         <div class="band" data-left="{% band_left record.threshold r.band %}" data-w="{% band_width record.threshold r.band %}"></div>
         <div class="fill {{ record.state_tone }}" data-w="{{ record.probability_fake|pctnum }}"></div>
