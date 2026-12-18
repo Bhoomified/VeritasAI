@@ -4,6 +4,7 @@ from . import views
 
 app_name = "analysis"
 urlpatterns = [
+    path("demo-inbox/",views.demo_inbox,name="demo_inbox"),
     path("reviews/", views.reviews, name="reviews"),
     path("alerts/", views.preferences, name="preferences"),
     path("verify/<str:token>/", views.verify, name="verify"),

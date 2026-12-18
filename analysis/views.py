@@ -1,7 +1,8 @@
 from datetime import timedelta
 from django.contrib.auth.decorators import permission_required
 from django.core import signing
-from .models import Review, MailPreference
+from .models import Review, MailPreference, Delivery
+from django.core.cache import cache
 from .agents import activity, enqueue, escalate, execution, transition
 from .reports import report_pdf
 import mimetypes
@@ -46,6 +47,7 @@ def dashboard(request):
     total, active = qs.count(), qs.filter(status__in=("queued", "processing")).count()
     undecided = total - active - counts.get("likely_authentic", 0) - counts.get("likely_manipulated", 0)
     return render(request, "analysis/dashboard.html", {
+        "mail_mode":settings.DEMO_MAIL, "latest_mail":Delivery.objects.filter(user=request.user).order_by("-pk").first(),
         "agents": activity() if request.user.is_staff else [], "recent": qs[:6], "total": total, "counts": counts, "active": active, "undecided": undecided,
         **_detectors(), "formats": sorted(e.lstrip(".").upper() for e in ALLOWED_EXTENSIONS),
         "max_upload_size_mb": settings.MAX_UPLOAD_SIZE_MB,
@@ -183,7 +185,10 @@ def preferences(request):
     pref.save()
     if pref.enabled and (not pref.verified or pref.verified != request.user.email):
         enqueue(request.user, "verify")
-        messages.info(request, "Check your account email to confirm alerts.")
+        if settings.DEMO_MAIL == "preview":
+            messages.info(request,"Open Demo inbox in a few seconds to confirm local previews.")
+        else:
+            messages.info(request, "Check your account email to confirm alerts.")
     return redirect("analysis:dashboard")
 
 
@@ -254,3 +259,28 @@ def report_json(request, pk):
     response["Content-Disposition"] = f'attachment; filename="VeritasAI-{pk}.json"'
     response["Cache-Control"] = "private, no-store"
     return response
+
+
+@login_required
+@require_GET
+def demo_inbox(request):
+    if settings.DEMO_MAIL != "preview" or settings.EMAIL_BACKEND != "django.core.mail.backends.dummy.EmailBackend":
+        raise Http404
+    notes=[]
+    jobs=Delivery.objects.filter(user=request.user,address=request.user.email).order_by("-pk")[:30]
+    for job in jobs:
+        payload=cache.get(f"demo-message:{request.user.pk}:{job.pk}")
+        if payload and job.status=="previewed":
+            subject,body=payload
+            prefix=settings.PUBLIC_ORIGIN+"/"
+            before,sep,after=body.partition(prefix)
+            link=None
+            # Link only destinations created by the outbox, never arbitrary filename text.
+            if sep and job.event=="verify" and after.startswith("verify/"):
+                link="/"+after.strip()
+                body=before
+            elif job.record_id and job.record.owner_id==request.user.pk:
+                from django.urls import reverse
+                link=reverse("analysis:detail",args=[job.record_id])
+            notes.append(dict(subject=subject,body=body,url=link,job=job))
+    return render(request,"analysis/demo_inbox.html",{"notes":notes})

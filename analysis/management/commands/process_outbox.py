@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core import signing
+from django.core.cache import cache
 from django.core.mail import EmailMessage
 from django.core.management.base import BaseCommand
 from django.urls import reverse
@@ -16,6 +17,8 @@ def message(job):
     if job.address != job.user.email or not job.user.is_active:
         return
     if job.event == "verify":
+        if not MailPreference.objects.filter(user=job.user,enabled=True).exists():
+            return
         token = signing.dumps([job.user_id, job.address], salt="mail")
         link = settings.PUBLIC_ORIGIN + reverse("analysis:verify", args=[token])
         return "Confirm VeritasAI alerts", f"Sign in and confirm within one day: {link}"
@@ -35,7 +38,8 @@ def message(job):
     link = settings.PUBLIC_ORIGIN + reverse("analysis:detail", args=[r.pk])
     review = getattr(r, "review", None)
     state = review.get_status_display() if review else "None"
-    return subject, (f"Analysis #{r.pk} · {r.original_filename}\nModel result: {r.get_result_state_display()}\n"
+    result = r.report.get("message") if r.report.get("forensics") else r.get_result_state_display()
+    return subject, (f"Analysis #{r.pk} · {r.original_filename}\nModel result: {result}\n"
                      f"{score}\nEvent: {job.event} · Review status: {state}\n{link}\n"
                      "A flag means possible manipulation. Scores near the threshold are uncertain. "
                      "Automated detection is not definitive proof.")
@@ -55,7 +59,11 @@ def deliver(pk):
                                     headers={"Message-ID": f"<veritas-{job.pk}@{settings.DEFAULT_FROM_EMAIL.split('@')[-1]}>"})
                 if mail.send() != 1:
                     raise RuntimeError("Backend rejected delivery")
-                job.status = "sent"
+                if settings.DEMO_MAIL=="preview":
+                    cache.set(f"demo-message:{job.user_id}:{job.pk}",payload,timeout=86400)
+                    job.status="previewed"
+                else:
+                    job.status = "sent"
             else:
                 job.status = "suppressed"
     except Exception as exc:

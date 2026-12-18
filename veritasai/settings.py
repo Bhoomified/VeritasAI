@@ -132,3 +132,8 @@ EMAIL_TIMEOUT = 20
 VERITAS_MODEL_DIR = os.getenv("VERITAS_MODEL_DIR","")
 VERITAS_DEVICE = os.getenv("VERITAS_DEVICE","cpu")
 VERITAS_C2PA = env_bool("VERITAS_C2PA")
+
+# A local preview can never expose a live verification token.
+DEMO_MAIL = os.getenv("VERITAS_DEMO_MAIL", "") if DEBUG else ""
+if DEMO_MAIL == "preview" and EMAIL_BACKEND != "django.core.mail.backends.dummy.EmailBackend":
+    raise ValueError("Preview requires the dummy backend")
