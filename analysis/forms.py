@@ -31,8 +31,13 @@ class VideoUploadForm(forms.ModelForm):
             self.container = IMAGE_FORMATS[ext].lower()
             self.instance.media_type = "image"
             try:
-                cleaned = clean_image(video, IMAGE_FORMATS[ext])
-                self.instance.report = {"metadata": cleaned.hints}
+                mode=self.data.get("mode","detailed") if settings.VERITAS_MODEL_DIR else "portrait"
+                if settings.VERITAS_MODEL_DIR:
+                    from .model_registry import legacy_available
+                    if mode not in {"portrait","detailed","compare"} or (mode!="detailed" and not legacy_available()):
+                        raise forms.ValidationError("Select an available image mode.")
+                cleaned = clean_image(video, IMAGE_FORMATS[ext], lossless=mode!="portrait")
+                self.instance.report = {"metadata": cleaned.hints,"mode":mode}
                 return cleaned
             except (ValueError, OSError, SyntaxError, Image.DecompressionBombError) as exc:
                 raise forms.ValidationError("Invalid, oversized or damaged image.") from exc

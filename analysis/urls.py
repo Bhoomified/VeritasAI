@@ -1,9 +1,11 @@
 from django.urls import path
 
-from . import views
+from . import views, evidence_views
 
 app_name = "analysis"
 urlpatterns = [
+    path("analysis/<int:pk>/reanalyse/",views.reanalyse,name="reanalyse"),
+    path("analysis/<int:pk>/view/<str:kind>/",evidence_views.visualization,name="visualization"),
     path("demo-inbox/",views.demo_inbox,name="demo_inbox"),
     path("reviews/", views.reviews, name="reviews"),
     path("alerts/", views.preferences, name="preferences"),

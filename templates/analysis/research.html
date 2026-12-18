@@ -6,6 +6,9 @@
 
 {% if image_model.multi %}
 <section class="card"><h3>Whole-image model</h3><p>{{ image_model.version }} · {{ image_model.scope|join:", " }}</p>
+<div class="table-wrap"><table><thead><tr><th>Experiment</th><th>Count</th><th>Accuracy</th><th>F1 macro</th><th>ROC-AUC</th><th>FPR</th><th>FNR</th><th>ECE</th><th>Coverage</th></tr></thead><tbody>
+{% for name,r in image_model.results.items %}<tr><td>{{ name }}</td><td>{{ r.n }}</td><td>{{ r.accuracy|pct:2 }}</td><td>{{ r.macro_f1|num:3 }}</td><td>{{ r.roc_auc|num:3 }}</td><td>{{ r.fpr|pct:2 }}</td><td>{{ r.fnr|pct:2 }}</td><td>{{ r.ece|num:3 }}</td><td>{{ r.coverage|pct:2 }}</td></tr>{% endfor %}
+</tbody></table></div><p class="muted small">A dash means unavailable or undefined. Each component uses only eligible images. Coverage includes review policy checks.</p>
 <p>Source shifts, resampling and compression may change the result. Scores apply to the listed training domains.</p></section>
 {% elif image_model.available %}
 <section class="card">

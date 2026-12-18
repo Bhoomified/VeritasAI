@@ -54,8 +54,11 @@ def active_image_model():
     if settings.VERITAS_MODEL_DIR:
         from .multievidence import deployed
         try:
-            spec, heads, _ = deployed()
-            return {"available": True, "multi": True, "version": spec["schema"],
+            spec, heads, net = deployed()
+            results=json.loads((Path(settings.VERITAS_MODEL_DIR)/"metrics.json").read_text())
+            return {"available": True, "multi": True, "version": spec["schema"]+"-"+spec["split_sha256"][:10],
+                    "results":results,"device":str(next(net.parameters()).device),
+                    "legacy":legacy_available(),
                     "branches": list(heads["branches"]), "labels": spec["labels"],
                     "cutoff": spec["minimum"], "scope": spec["datasets"]}
         except Exception:
@@ -139,3 +142,8 @@ def research_summary() -> dict:
     files = list(RESULTS_DIR.glob("benchmarks/*.json")) + list(RESULTS_DIR.glob("results.csv"))
     stamp = max((f.stat().st_mtime for f in files), default=0.0)
     return _research(stamp)
+
+
+def legacy_available():
+    path=Path(settings.IMAGE_CHECKPOINT_PATH)
+    return bool(path.is_file() and _image_card(str(path),path.stat().st_mtime_ns,path.stat().st_size)["available"])

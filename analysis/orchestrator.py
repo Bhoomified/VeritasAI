@@ -77,6 +77,7 @@ def apply_outcome(record: AnalysisRecord, outcome, started: float):
         LIMITATIONS[1], LIMITATIONS[-1]]
     if record.media_type == "image":
         d["metadata"] = record.report.get("metadata", {})
+        d["mode"]=record.report.get("mode","portrait")
         evidence = d.get("evaluation", {}).get("forensics")
         if evidence:
             claim = {"Trusted capture assertion": "camera", "Trusted generation assertion": "generated",
@@ -136,9 +137,14 @@ def run(record_id: int):
 
         with execution("forensic") as trace:
             if record.media_type == "image":
-                if settings.VERITAS_MODEL_DIR:
+                mode=record.report.get("mode","detailed" if settings.VERITAS_MODEL_DIR else "portrait")
+                if mode!="portrait":
                     from .multievidence import analyse
                     outcome = analyse(record.video.path, progress)
+                    if mode=="compare" and outcome.evaluation.get("forensics"):
+                        legacy=analyse_image(record.video.path,settings.IMAGE_CHECKPOINT_PATH,lambda stage:None)
+                        outcome.evaluation["portrait_baseline"]={"state":legacy.state.label,"score":legacy.probability_fake,
+                                                                "model":legacy.model_version}
                 else:
                     outcome = analyse_image(record.video.path, settings.IMAGE_CHECKPOINT_PATH, progress)
             else:

@@ -18,6 +18,7 @@
 <section class="card">
 <a class="btn" href="{% url 'analysis:pdf' record.pk %}">Download forensic PDF</a>
 <a class="btn ghost" href="{% url 'analysis:report_json' record.pk %}">Download JSON</a>
+{% if record.video and not record.video_deleted_at %}<form class="row" method="post" action="{% url 'analysis:reanalyse' record.pk %}">{% csrf_token %}<button class="btn sm">Reanalyse with current model</button></form>{% endif %}
 {% if record.review %}<p>Human review · {{ record.review.get_status_display }} · {{ record.review.updated }}</p><p>{{ record.review.notes }}</p>
 {% elif record.result_state == 'inconclusive' %}<form method="post" action="{% url 'analysis:request_review' record.pk %}">{% csrf_token %}<button class="btn">Request review</button></form>{% endif %}
 {% for job in record.delivery_set.all %}{% if job.user_id == user.pk %}<p class="small">Email · {{ job.event }} · {{ job.status }}</p>{% endif %}{% endfor %}
@@ -58,8 +59,8 @@
         <div class="badge {{ record.state_tone }}"><svg class="icon lg" aria-hidden="true"><use href="#i-{{ record.result_state|state_icon }}"/></svg></div>
         <div>
           <div class="kicker">Result</div>
-          <h2>{% if record.result_state %}{{ record.get_result_state_display }}{% elif record.status == 'cancelled' %}Cancelled{% else %}{{ record.get_status_display }}{% endif %}</h2>
-          <p class="muted">{{ r.message|default:record.error_details|default:"No further information." }}</p>
+          <h2>{% if r.forensics and r.forensics.category != "inconclusive" %}{{ r.message }}{% elif record.result_state %}{{ record.get_result_state_display }}{% elif record.status == 'cancelled' %}Cancelled{% else %}{{ record.get_status_display }}{% endif %}</h2>
+          {% if not r.forensics or r.forensics.category == "inconclusive" %}<p class="muted">{{ r.message|default:record.error_details|default:"No further information." }}</p>{% endif %}
         </div>
       </div>
 
@@ -89,6 +90,39 @@
     <p>Review below {{ r.forensics.cutoff|pct:1 }}. Quality and disagreement can also trigger review.</p>
     {% for why in r.forensics.reasons %}<p class="notice warn">{{ why }}</p>{% endfor %}
     </section>
+    {% if r.evaluation.portrait_baseline %}
+    <section class="card"><h3>Separate portrait baseline</h3>
+      <p>{{ r.evaluation.portrait_baseline.state }} · {{ r.evaluation.portrait_baseline.score|pct:1 }}</p>
+      <p class="small muted">Largest face only. This comparison does not change the whole-image decision.</p>
+    </section>{% endif %}
+    {% if r.forensics.modules %}
+    <section class="card"><div class="card-head"><h3>Evidence breakdown</h3><span class="pill">{{ r.forensics.extraction_ms|num:0 }} ms</span></div>
+    {% for branch in r.forensics.modules %}
+    <details><summary>{{ branch.name|capfirst }} · {% if branch.available %}{{ branch.vote }}{% else %}Unavailable{% endif %}</summary>
+    <p>{{ branch.explanation }}</p>
+    {% for name,value in branch.scores.items %}<div class="stream-row"><span>{{ name|capfirst }}</span><meter min="0" max="1" value="{{ value }}"></meter><span>{{ value|pct:1 }}</span></div>{% endfor %}
+    {% if branch.raw %}<p class="small muted">Raw logits {% for z in branch.raw %}{{ z|num:3 }} {% endfor %}</p>{% endif %}</details>
+    {% endfor %}
+    {% for row in r.forensics.face_logits %}<p class="small muted">Face {{ forloop.counter }} · raw logits in class order {% for z in row %}{{ z|num:3 }} {% endfor %}</p>{% endfor %}
+    <p>Clipped exposure {{ r.forensics.exposure_clipped|pct:1 }} · Predictive entropy {{ r.forensics.entropy|num:3 }} nats</p>
+    </section>
+    {% if record.video and not record.video_deleted_at %}
+    <section class="card" data-evidence>
+      <h3>Inspect evidence</h3>
+      <div class="row">
+        <button class="btn sm" data-layer="{% url 'analysis:video' record.pk %}">Original</button>
+        {% if r.forensics.faces %}<button class="btn sm" data-layer="{% url 'analysis:visualization' record.pk 'faces' %}">Faces</button>{% endif %}
+        <button class="btn sm" data-layer="{% url 'analysis:visualization' record.pk 'frequency' %}">Spectrum</button>
+        <button class="btn sm" data-layer="{% url 'analysis:visualization' record.pk 'residual' %}">Residual</button>
+        <button class="btn sm" data-layer="{% url 'analysis:visualization' record.pk 'patches' %}">Patch texture</button>
+        <button class="btn sm" data-layer="{% url 'analysis:visualization' record.pk 'attribution' %}">Whole-image CAM</button>
+      </div>
+      <img class="player" src="{% url 'analysis:video' record.pk %}" alt="Original" data-layer-image>
+      <p class="small muted" aria-live="polite" data-layer-status>Original · metadata removed</p>
+      <p class="small muted">Hotter colours show stronger responses within this view. Patch texture measures residual variation. The activation map describes the whole-image classifier. Neither locates edits.</p>
+    </section>
+    {% endif %}
+    {% endif %}
     <section class="card"><h3>Component votes</h3><div class="kv">
     {% for name,vote in r.forensics.votes.items %}<span>{{ name|capfirst }}</span><span>{{ vote }}</span>{% endfor %}</div>
     <p>{{ r.forensics.width }} × {{ r.forensics.height }} · Faces used for feature extraction {{ r.forensics.faces }}</p>
@@ -100,6 +134,7 @@
     {% endif %}
     {% if r.metadata %}<section class="card"><h3>Original file indicators</h3>
     <p>{{ r.metadata.format }} · EXIF {{ r.metadata.exif|yesno:"present,not observed" }} · XMP {{ r.metadata.xmp|yesno:"present,not observed" }}</p>
+    <p class="small muted">Camera tags {{ r.metadata.camera_tags|yesno:"present,absent,unknown" }} · software {{ r.metadata.software_tag|yesno:"present,absent,unknown" }} · IPTC container {{ r.metadata.iptc|yesno:"present,absent,unknown" }} · generation fields {{ r.metadata.generation_hint|yesno:"present,absent,unknown" }}. Unsigned metadata can be changed.</p>
     <p>{{ r.metadata.credentials }}. Missing tags carry no score.</p></section>{% endif %}
     {% if r.streams.gates %}
     <section class="card">

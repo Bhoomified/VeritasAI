@@ -76,6 +76,10 @@
       (still ? image : video).src = objectUrl;
       preview.classList.add("show");
       rows = [["File", file.name], ["Size", fmtBytes(file.size)], ["Type", file.type || "unknown"]];
+      image.onload = () => {
+        rows.push(["Dimensions", image.naturalWidth + " × " + image.naturalHeight]);
+        render();
+      };
       video.onloadedmetadata = () => {
         rows.push(["Duration", video.duration ? video.duration.toFixed(1) + " s" : "unknown"],
                   ["Resolution", video.videoWidth ? video.videoWidth + " × " + video.videoHeight : "unknown"]);
@@ -148,6 +152,17 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    $$("[data-evidence]").forEach((panel) => {
+      const view = $("[data-layer-image]", panel);
+      const status = $("[data-layer-status]", panel);
+      view.onerror = () => { status.textContent = "Layer unavailable. Check the image and model version."; };
+      $$("[data-layer]", panel).forEach((button) => button.addEventListener("click", () => {
+        view.alt = button.textContent;
+        view.src = button.dataset.layer;
+        status.textContent = button.textContent;
+        $$("[data-layer]",panel).forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+      }));
+    });
     applyGeometry(); nav(); confirms(); autosubmit(); uploader(); poller();
   });
 })();
