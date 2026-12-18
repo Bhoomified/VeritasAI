@@ -25,10 +25,12 @@ from django.conf import settings
 from django.db import close_old_connections
 from django.utils import timezone
 
+from ml.image import analyse_image
 from ml.explain import grounded_explanation
 from ml.inference import ResultState, analyse_video
 
 from .models import AnalysisRecord
+from .agents import execution, escalate, enqueue
 
 log = logging.getLogger("veritasai.analysis")
 _EXECUTOR: ThreadPoolExecutor | None = None
@@ -67,7 +69,12 @@ LIMITATIONS = [
 
 def apply_outcome(record: AnalysisRecord, outcome, started: float):
     d = outcome.to_dict()
-    d["limitations"] = LIMITATIONS
+    d["media_type"] = record.media_type
+    d["limitations"] = LIMITATIONS if record.media_type == "video" else [
+        "Facial manipulation only. This detector cannot establish general image authenticity.",
+        LIMITATIONS[1], LIMITATIONS[-1]]
+    if outcome.calibrated and outcome.probability_fake is not None:
+        d["probability_real"] = 1 - outcome.probability_fake
     d["explanation"] = grounded_explanation(d)          # template, built from d only; never decides
     record.result_state = outcome.state.value
     record.report = d
@@ -107,11 +114,28 @@ def run(record_id: int):
     record.status = "processing"
     record.save(update_fields=["status", "updated_at"])
     try:
-        outcome = analyse_video(record.video.path, settings.MODEL_CHECKPOINT_PATH or None,
-                                progress=lambda s: _set_stage(record, s, started),
-                                min_face_ratio=settings.MIN_FACE_RATIO)
-        apply_outcome(record, outcome, started)
-        record.save()
+        def progress(stage):
+            _set_stage(record, stage, started)
+
+        with execution("forensic") as trace:
+            if record.media_type == "image":
+                outcome = analyse_image(record.video.path, settings.IMAGE_CHECKPOINT_PATH, progress)
+            else:
+                outcome = analyse_video(record.video.path, settings.MODEL_CHECKPOINT_PATH or None,
+                                        progress=progress, min_face_ratio=settings.MIN_FACE_RATIO)
+            apply_outcome(record, outcome, started)
+            record.save()
+            if record.status == "failed":
+                trace.error = "AnalysisFailed"
+        try:
+            if record.result_state == "inconclusive":
+                if "review" not in settings.DISABLED_AGENTS:
+                    with execution("review"):
+                        escalate(record)
+            else:
+                enqueue(record.owner, record.result_state, record)
+        except Exception:
+            log.exception("Post-processing failed for %s", record.pk)
         log.info("analysis %s finished: %s in %.2fs", record.pk, record.result_state, record.processing_duration)
     except Cancelled:
         record.status, record.stage = "cancelled", "done"

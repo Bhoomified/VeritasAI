@@ -1,3 +1,9 @@
+from datetime import timedelta
+from django.contrib.auth.decorators import permission_required
+from django.core import signing
+from .models import Review, MailPreference
+from .agents import activity, enqueue, escalate, execution, transition
+from .reports import report_pdf
 import mimetypes
 
 from django.conf import settings
@@ -12,7 +18,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from . import orchestrator
 from .forms import VideoUploadForm
-from .model_registry import active_model, research_summary
+from .model_registry import active_image_model, active_model, research_summary
 from .models import AnalysisRecord
 from .security import ALLOWED_EXTENSIONS, active_analyses, sha256_file, upload_quota_exceeded
 
@@ -21,12 +27,16 @@ def _owned(request, pk):
     return get_object_or_404(AnalysisRecord, pk=pk, owner=request.user)
 
 
+def _detectors():
+    return {"model": active_model(), "image_model": active_image_model()}
+
+
 def landing(request):
-    return render(request, "landing.html", {"research": research_summary(), "model": active_model()})
+    return render(request, "landing.html", {"research": research_summary(), **_detectors()})
 
 
 def research(request):
-    return render(request, "analysis/research.html", {"research": research_summary(), "model": active_model()})
+    return render(request, "analysis/research.html", {"research": research_summary(), **_detectors()})
 
 
 @login_required
@@ -36,8 +46,8 @@ def dashboard(request):
     total, active = qs.count(), qs.filter(status__in=("queued", "processing")).count()
     undecided = total - active - counts.get("likely_authentic", 0) - counts.get("likely_manipulated", 0)
     return render(request, "analysis/dashboard.html", {
-        "recent": qs[:6], "total": total, "counts": counts, "active": active, "undecided": undecided,
-        "model": active_model(), "formats": sorted(e.lstrip(".").upper() for e in ALLOWED_EXTENSIONS),
+        "agents": activity() if request.user.is_staff else [], "recent": qs[:6], "total": total, "counts": counts, "active": active, "undecided": undecided,
+        **_detectors(), "formats": sorted(e.lstrip(".").upper() for e in ALLOWED_EXTENSIONS),
         "max_upload_size_mb": settings.MAX_UPLOAD_SIZE_MB,
     })
 
@@ -45,7 +55,7 @@ def dashboard(request):
 @login_required
 def upload(request):
     wants_json = request.headers.get("x-requested-with") == "XMLHttpRequest"
-    form = VideoUploadForm(request.POST or None, request.FILES or None)
+    form = VideoUploadForm(request.POST, request.FILES) if request.method == "POST" else VideoUploadForm()
     if request.method == "POST":
         if upload_quota_exceeded(request.user):
             form.add_error(None, f"Upload limit reached ({settings.UPLOADS_PER_HOUR} per hour). Please try again later.")
@@ -67,9 +77,9 @@ def upload(request):
             errs = [str(e) for errs in form.errors.values() for e in errs]
             return JsonResponse({"ok": False, "errors": errs}, status=400)
     return render(request, "analysis/upload.html", {
-        "form": form, "max_upload_size_mb": settings.MAX_UPLOAD_SIZE_MB, "model": active_model(),
+        "form": form, "max_upload_size_mb": settings.MAX_UPLOAD_SIZE_MB, **_detectors(),
         "formats": sorted(e.lstrip(".").upper() for e in ALLOWED_EXTENSIONS),
-        "extensions": ",".join(sorted(ALLOWED_EXTENSIONS)), "quota": settings.UPLOADS_PER_HOUR})
+        "max_image_mb": settings.MAX_IMAGE_MB, "extensions": ",".join(sorted(ALLOWED_EXTENSIONS)), "quota": settings.UPLOADS_PER_HOUR})
 
 
 @login_required
@@ -112,8 +122,10 @@ def status(request, pk):
 @login_required
 @require_GET
 def video(request, pk):
-    """Owner-only streaming of the uploaded video (media files are never served publicly)."""
-    r = _owned(request, pk)
+    allowed = Q(owner=request.user)
+    if request.user.has_perm("analysis.verify_media"):
+        allowed |= Q(review__reviewer=request.user, review__status="assigned")
+    r = get_object_or_404(AnalysisRecord.objects.filter(allowed), pk=pk)
     if not r.video or r.video_deleted_at:
         raise Http404
     try:
@@ -146,7 +158,7 @@ def delete_video(request, pk):
         r.video.delete(save=False)
         r.video_deleted_at = timezone.now()
         r.save(update_fields=["video", "video_deleted_at", "updated_at"])
-        messages.success(request, "Uploaded video deleted. The analysis report was kept.")
+        messages.success(request, "Uploaded media deleted. The analysis report was kept.")
     return redirect("analysis:detail", pk=pk)
 
 
@@ -159,5 +171,72 @@ def delete_record(request, pk):
     if record.video:
         record.video.delete(save=False)
     record.delete()
-    messages.success(request, "Analysis and uploaded video deleted.")
+    messages.success(request, "Analysis and uploaded file deleted.")
     return redirect("analysis:history")
+
+
+@login_required
+@require_POST
+def preferences(request):
+    pref, _ = MailPreference.objects.get_or_create(user=request.user)
+    pref.enabled = request.POST.get("alerts") == "on"
+    pref.save()
+    if pref.enabled and (not pref.verified or pref.verified != request.user.email):
+        enqueue(request.user, "verify")
+        messages.info(request, "Check your account email to confirm alerts.")
+    return redirect("analysis:dashboard")
+
+
+@login_required
+def verify(request, token):
+    try:
+        data = signing.loads(token, salt="mail", max_age=86400)
+    except signing.BadSignature:
+        raise Http404
+    if data != [request.user.pk, request.user.email]:
+        raise Http404
+    if request.method == "POST":
+        MailPreference.objects.filter(user=request.user, enabled=True).update(verified=request.user.email)
+        messages.success(request, "Email confirmed.")
+        return redirect("analysis:dashboard")
+    return render(request, "analysis/verify.html")
+
+
+@login_required
+@permission_required("analysis.verify_media", raise_exception=True)
+def reviews(request):
+    cases = Review.objects.exclude(record__owner=request.user).filter(
+        Q(status="pending") | Q(status="assigned", reviewer=request.user)).select_related("record")
+    if request.method == "POST":
+        key = request.POST.get("case", "")
+        if not key.isdecimal() or len(key) > 18:
+            raise Http404
+        case = get_object_or_404(cases, pk=int(key))
+        transition(request.user, case.pk, request.POST.get("action"), request.POST.get("notes", ""))
+        return redirect("analysis:reviews")
+    return render(request, "analysis/reviews.html", {"cases": cases, "choices": Review.DECISIONS,
+                  "stale": timezone.now() - timedelta(hours=48)})
+
+
+@login_required
+@require_POST
+def request_review(request, pk):
+    r = _owned(request, pk)
+    if r.result_state != "inconclusive":
+        raise Http404
+    with execution("review"):
+        escalate(r)
+    return redirect("analysis:detail", pk=pk)
+
+
+@login_required
+@require_GET
+def pdf(request, pk):
+    record = _owned(request, pk)
+    if record.is_active:
+        raise Http404
+    with execution("report"):
+        content = report_pdf(record)
+    response = FileResponse(content, as_attachment=True, filename=f"VeritasAI-{pk}.pdf")
+    response["Cache-Control"] = "private, no-store"
+    return response

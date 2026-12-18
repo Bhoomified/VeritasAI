@@ -43,7 +43,7 @@ class StripSet(Dataset):
     def __getitem__(self, i):
         r = self.rows[i]; faces = load_strip(self.dir / f"{r['uid']}.jpg", self.size)
         if self.train:
-            rng = random.Random()
+            rng = random.Random(random.getrandbits(64))
             T = len(faces); start = rng.randint(0, max(0, T - self.clip))
             faces = faces[start:start + self.clip]                       # random contiguous clip
             state = rng.getstate()

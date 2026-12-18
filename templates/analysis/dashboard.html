@@ -4,11 +4,24 @@
 <div class="page-head">
   <div><div class="eyebrow">Workspace</div><h1>Welcome, {{ user.username }}</h1>
     <p>Your analyses are private to this account.</p></div>
-  <a class="btn primary" href="{% url 'analysis:upload' %}"><svg class="icon"><use href="#i-upload"/></svg>Analyse a video</a>
+  <a class="btn primary" href="{% url 'analysis:upload' %}"><svg class="icon"><use href="#i-upload"/></svg>Analyse media</a>
 </div>
 
+{% if image_model.available %}
 <section class="card">
-  <div class="card-head"><h3>Deployed detector</h3>
+  <div class="card-head"><h3>Portrait detector</h3><span class="pill ok"><span class="dot"></span>Ready</span></div>
+  <div class="kv">
+    <span>Version</span><span>{{ image_model.version }}</span>
+    <span>Backbone / face detector</span><span>EfficientNet-B0 / {{ image_model.detector }}</span>
+    <span>Test ROC-AUC</span><span>{{ image_model.test.roc_auc|num:4 }}</span>
+    <span>Threshold / review margin</span><span>{{ image_model.calibration.threshold|num:4 }} ± {{ image_model.calibration.band|num:2 }}</span>
+  </div>
+  {% if not model.available %}<p class="small muted">Video scoring is offline. Choose a JPG or PNG portrait.</p>{% endif %}
+</section>
+{% endif %}
+{% if model.available or not image_model.available %}
+<section class="card">
+  <div class="card-head"><h3>Video detector</h3>
     {% if model.available %}<span class="pill ok"><svg class="icon sm"><use href="#i-shield-check"/></svg>validated checkpoint</span>
     {% else %}<span class="pill warn"><svg class="icon sm"><use href="#i-cpu-off"/></svg>unavailable</span>{% endif %}</div>
   {% if model.available %}
@@ -24,6 +37,7 @@
   <p class="small muted">{{ model.reason }}</p>
   {% endif %}
 </section>
+{% endif %}
 
 <div class="grid g-4 state-grid">
   <div class="card stat"><div class="label">Analyses</div><div class="value">{{ total }}</div><div class="sub">{{ active }} in progress</div></div>
@@ -40,7 +54,16 @@
   </tbody></table></div>
   {% else %}
   <div class="empty"><svg class="icon"><use href="#i-film"/></svg><p>No analyses yet.</p>
-    <a class="btn primary" href="{% url 'analysis:upload' %}">Upload your first video</a></div>
+    <a class="btn primary" href="{% url 'analysis:upload' %}">Upload your first file</a></div>
   {% endif %}
+</section>
+<section class="card">
+{% if perms.analysis.verify_media %}<a class="btn" href="{% url 'analysis:reviews' %}">Review queue</a>{% endif %}
+<form method="post" action="{% url 'analysis:preferences' %}">{% csrf_token %}
+<label><input type="checkbox" name="alerts" {% if user.mail_pref.enabled %}checked{% endif %}> Email analysis and review updates</label>
+<button class="btn">Save preferences</button>
+{% if user.mail_pref.enabled %}{% if user.mail_pref.verified == user.email %}Confirmed{% else %}Awaiting confirmation{% endif %}{% endif %}
+</form>
+{% for a in agents %}<p class="small">{{ a.name }} v1 · {{ a.enabled|yesno:"enabled,disabled" }} · {{ a.total }} runs · {{ a.success }} succeeded · {{ a.failed }} failed · {{ a.pending }} pending · mean {{ a.mean|floatformat:3|default:"—" }} s · last {{ a.last|default:"—" }} · latest error {{ a.error|default:"—" }}</p>{% endfor %}
 </section>
 {% endblock %}

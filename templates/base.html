@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>{% block title %}VeritasAI{% endblock %} · VeritasAI</title>
-  <meta name="description" content="VeritasAI – research-grade, computationally efficient deepfake video analysis.">
+  <meta name="description" content="VeritasAI – research-grade, computationally efficient portrait and video analysis.">
   <link rel="icon" href="{% static 'img/logo.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <script src="{% static 'js/app.js' %}" defer></script>
@@ -26,7 +26,7 @@
         <a href="{% url 'analysis:history' %}" class="{% if u == 'history' %}active{% endif %}">History</a>
         <a href="{% url 'accounts:settings' %}" class="{% if u == 'settings' %}active{% endif %}">Settings</a>
         <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="linklike" type="submit">Sign out</button></form>
-        <a class="btn primary sm" href="{% url 'analysis:upload' %}"><svg class="icon sm"><use href="#i-upload"/></svg>Analyse video</a>
+        <a class="btn primary sm" href="{% url 'analysis:upload' %}"><svg class="icon sm"><use href="#i-upload"/></svg>Analyse media</a>
       {% else %}
         <a href="{% url 'accounts:login' %}" class="{% if u == 'login' %}active{% endif %}">Sign in</a>
         <a class="btn primary sm" href="{% url 'accounts:register' %}">Create account</a>

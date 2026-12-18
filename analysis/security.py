@@ -55,3 +55,56 @@ def upload_quota_exceeded(user) -> bool:
 def active_analyses(user) -> int:
     from .models import AnalysisRecord
     return AnalysisRecord.objects.filter(owner=user, status__in=("queued", "processing")).count()
+
+
+IMAGE_FORMATS = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG"}
+ALLOWED_EXTENSIONS.update(IMAGE_FORMATS)
+
+
+def clean_image(upload, fmt):
+    """Decode fully and re-encode only oriented pixels, with no original metadata."""
+    from io import BytesIO
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image, ImageOps
+
+    limit = settings.MAX_IMAGE_MB * 1024**2
+    mime = "image/" + fmt.lower()
+    if upload.size > limit or upload.content_type not in (mime, "application/octet-stream", ""):
+        raise ValueError
+    with Image.open(upload, formats=[fmt]) as im:
+        if (im.width * im.height > settings.MAX_IMAGE_PIXELS or max(im.size) > 8192
+                or min(im.size) < 16 or getattr(im, "n_frames", 1) != 1):
+            raise ValueError
+        im.verify()
+    upload.seek(0)
+    with Image.open(upload, formats=[fmt]) as im:
+        pixels = ImageOps.exif_transpose(im).convert("RGB")
+        pixels.info.clear()
+        buf = BytesIO()
+        pixels.save(buf, fmt, quality=95)
+    if buf.tell() > limit:
+        raise ValueError
+    return SimpleUploadedFile(upload.name, buf.getvalue(), content_type=mime)
+
+
+def check_video(upload):
+    import tempfile
+    import cv2
+
+    with tempfile.NamedTemporaryFile() as tmp:
+        for chunk in upload.chunks():
+            tmp.write(chunk)
+        tmp.flush()
+        upload.seek(0)
+        cap = cv2.VideoCapture(tmp.name, cv2.CAP_FFMPEG)
+        try:
+            pixels = cap.get(cv2.CAP_PROP_FRAME_WIDTH) * cap.get(cv2.CAP_PROP_FRAME_HEIGHT)
+            frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+            if not 0 < pixels <= 33554432 or frames <= 0 or not cap.read()[0]:
+                raise ValueError
+            if frames > 1:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, frames - 1)
+                if not cap.read()[0]:
+                    raise ValueError
+        finally:
+            cap.release()

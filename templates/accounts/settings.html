@@ -17,21 +17,21 @@
       <div class="card-head"><h3>Your data</h3><span class="pill"><svg class="icon sm"><use href="#i-lock"/></svg>private</span></div>
       <div class="kv">
         <span>Analyses on record</span><span>{{ n_records }}</span>
-        <span>Stored uploaded videos</span><span>{{ n_videos }}</span>
-        <span>Automatic video deletion</span><span>after {{ retention_days }} day{{ retention_days|pluralize }}</span>
+        <span>Stored uploads</span><span>{{ n_videos }}</span>
+        <span>Retention when cleanup runs</span><span>after {{ retention_days }} day{{ retention_days|pluralize }}</span>
       </div>
       <hr class="divider">
       <ul class="small muted">
-        <li>Uploaded videos are stored outside the public web root and are only streamed to you.</li>
-        <li>Videos are never sent to external services. No third-party scripts run on this site.</li>
-        <li>Reports contain model scores and face-track statistics only; they do not contain frames.</li>
+        <li>Uploads are private to you and, during review, your assigned reviewer.</li>
+        <li>Uploads are never sent to external services. No third-party scripts run on this site.</li>
+        <li>Deleting the media keeps the report and review notes.</li>
       </ul>
-      <form method="post" action="{% url 'accounts:delete_videos' %}" data-confirm="Delete all uploaded videos? Reports are kept.">{% csrf_token %}
-        <button class="btn" type="submit"{% if not n_videos %} disabled{% endif %}><svg class="icon"><use href="#i-trash"/></svg>Delete all uploaded videos</button></form>
+      <form method="post" action="{% url 'accounts:delete_videos' %}" data-confirm="Delete all uploaded media? Reports are kept.">{% csrf_token %}
+        <button class="btn" type="submit"{% if not n_videos %} disabled{% endif %}><svg class="icon"><use href="#i-trash"/></svg>Delete all uploaded media</button></form>
     </section>
     <section class="card">
       <div class="card-head"><h3>Delete account</h3><span class="pill alert"><svg class="icon sm"><use href="#i-alert"/></svg>irreversible</span></div>
-      <p class="small muted">Permanently deletes your account, every analysis report and every uploaded video.</p>
+      <p class="small muted">Permanently deletes your account, every analysis report and every uploaded file.</p>
       <form method="post" action="{% url 'accounts:delete_account' %}" data-confirm="Permanently delete your account and all data?">{% csrf_token %}
         {% for field in delete_form %}{% include "partials/field.html" %}{% endfor %}
         <button class="btn danger" type="submit"><svg class="icon"><use href="#i-trash"/></svg>Delete my account</button>
