@@ -36,7 +36,7 @@ def decode(value, names):
     return "".join(c for c in str(value).lower() if c.isalnum())
 
 
-def prepare(stream, dest, n, revision, limit):
+def prepare(stream, dest, n, revision, limit, third="SD14"):
     if dest.exists() or n < 1:
         raise ValueError("Choose a new output folder and positive sample size")
     features = getattr(stream, "features", None) or {}
@@ -52,13 +52,20 @@ def prepare(stream, dest, n, revision, limit):
         "stablediffusion14": "SD14",
         "stablediffusionv14": "SD14",
     }
+    if third != "SD14":
+        groups = {k: v for k, v in groups.items() if v != "SD14"}
+        groups[third.lower()] = third
+    print("Requested families: Real, BigGAN, Midjourney,", third)
     counts = Counter()
+    observed = Counter()
     seen = set()
     dest.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=dest.parent) as tmp:
         root = Path(tmp) / "subset"
         for i, row in enumerate(stream, 1):
-            family = groups.get(decode(row["generator"], generators))
+            key = decode(row["generator"], generators)
+            observed[key] += 1
+            family = groups.get(key)
             if family and counts[family] < (3 * n if family == "Real" else n):
                 real = family == "Real"
                 expected = (
@@ -105,6 +112,7 @@ def prepare(stream, dest, n, revision, limit):
                 return
             if i >= limit:
                 break
+        print("Observed generator counts", dict(observed))
         raise ValueError(f"Insufficient samples {dict(counts)}. No subset published.")
 
 
@@ -116,7 +124,12 @@ if __name__ == "__main__":
     p.add_argument("--out", type=Path, default=Path("data/tinygen"))
     p.add_argument("--per-generator", type=int, default=300)
     p.add_argument("--limit", type=int, default=30000)
+    p.add_argument(
+        "--third",
+        choices=["ADM", "GLIDE", "SD14", "SD15", "VQDM", "Wukong"],
+        default="SD14",
+    )
     args = p.parse_args()
     revision = HfApi().dataset_info(SOURCE).sha
     stream = load_dataset(SOURCE, split="train", streaming=True, revision=revision)
-    prepare(stream, args.out, args.per_generator, revision, args.limit)
+    prepare(stream, args.out, args.per_generator, revision, args.limit, args.third)
