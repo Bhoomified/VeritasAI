@@ -209,7 +209,7 @@ def main():
         try:
             with get_connection():
                 print(
-                    "Gmail authenticated. Opt in on the dashboard to send real alerts."
+                    "Gmail authenticated. Confirm your email once to receive results automatically."
                 )
         except OSError as exc:
             sys.exit(
