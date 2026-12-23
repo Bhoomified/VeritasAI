@@ -14,15 +14,6 @@
     {% endif %}
   </div>
 </div>
-{% if not record.is_active %}
-<section class="card">
-<a class="btn" href="{% url 'analysis:pdf' record.pk %}">Download forensic PDF</a>
-{% if record.review %}<p>Human review · {{ record.review.get_status_display }} · {{ record.review.updated }}</p><p>{{ record.review.notes }}</p>
-{% elif record.result_state == 'inconclusive' %}<form method="post" action="{% url 'analysis:request_review' record.pk %}">{% csrf_token %}<button class="btn">Request review</button></form>{% endif %}
-{% for job in record.delivery_set.all %}{% if job.user_id == user.pk %}<p class="small">Email · {{ job.event }} · {{ job.status }}</p>{% endif %}{% endfor %}
-</section>
-{% endif %}
-
 {% if record.is_active %}
 {# ---------------- live progress: stages come from the server, never simulated ---------------- #}
 <div class="grid g-main">
@@ -56,9 +47,9 @@
       <div class="verdict">
         <div class="badge {{ record.state_tone }}"><svg class="icon lg" aria-hidden="true"><use href="#i-{{ record.result_state|state_icon }}"/></svg></div>
         <div>
-          <div class="kicker">Result</div>
-          <h2>{% if record.result_state %}{{ record.get_result_state_display }}{% elif record.status == 'cancelled' %}Cancelled{% else %}{{ record.get_status_display }}{% endif %}</h2>
-          <p class="muted">{{ r.message|default:record.error_details|default:"No further information." }}</p>
+          <div class="kicker">Model estimate</div>{% if r.metadata.resized %}<p>Large photo resized for analysis.</p>{% endif %}
+          <h2>{% if r.forensics and r.forensics.category != "inconclusive" %}{{ r.message }}{% elif record.result_state %}{{ record.get_result_state_display }}{% elif record.status == 'cancelled' %}Cancelled{% else %}{{ record.get_status_display }}{% endif %}</h2>
+          {% if not r.forensics or r.forensics.category == "inconclusive" %}<p class="muted">{{ r.message|default:record.error_details|default:"No further information." }}</p>{% endif %}
         </div>
       </div>
 
@@ -80,6 +71,82 @@
       {% endif %}
     </section>
 
+    {% if record.has_decision %}
+    <section class="card">
+      <h3>Your review</h3>
+      <p>{% if r.owner_review %}You chose <strong>{{ r.owner_review }}</strong>.{% else %}How would you label this upload?{% endif %} Your answer stays separate from the prediction.</p>
+      <form class="row" method="post" action="{% url 'analysis:request_review' record.pk %}">{% csrf_token %}
+        <button class="btn" name="choice" value="Real">Real</button>
+        <button class="btn" name="choice" value="AI-generated">AI-generated</button>
+        <button class="btn" name="choice" value="AI-edited">AI-edited</button>
+        <button class="btn" name="choice" value="Unsure">Unsure</button>
+      </form>
+    </section>
+    {% endif %}
+{% if not record.is_active %}
+<section class="card">
+<a class="btn" href="{% url 'analysis:pdf' record.pk %}">Download forensic PDF</a>
+<a class="btn ghost" href="{% url 'analysis:report_json' record.pk %}">Download JSON</a>
+{% if record.video and not record.video_deleted_at %}<form class="row" method="post" action="{% url 'analysis:reanalyse' record.pk %}">{% csrf_token %}<button class="btn sm">Reanalyse with current model</button></form>{% endif %}
+{% for job in record.delivery_set.all %}{% if job.user_id == user.pk %}<p class="small">Email · {{ job.status }}</p>{% endif %}{% endfor %}
+</section>
+{% endif %}
+
+    {% if r.forensics %}
+    <details class="card"><summary>How was this result calculated?</summary>
+    <section class="card"><div class="card-head"><h3>Class scores</h3><span class="pill">Temperature scaling</span></div>
+    {% for label,value in r.forensics.scores.items %}
+    <div class="stream-row"><span>{% if label == "generated" and not r.forensics.scores.edited %}AI involvement{% else %}{{ label|capfirst }}{% endif %}</span><meter min="0" max="1" value="{{ value }}">{{ value }}</meter><strong>{{ value|pct:1 }}</strong></div>
+    {% endfor %}
+    <p>Review below {{ r.forensics.cutoff|pct:1 }}. Quality and disagreement can also trigger review.</p>
+    {% for why in r.forensics.reasons %}<p class="notice warn">{{ why }}</p>{% endfor %}
+    </section>
+    {% if r.evaluation.portrait_baseline %}
+    <section class="card"><h3>Separate portrait baseline</h3>
+      <p>{{ r.evaluation.portrait_baseline.state }} · {{ r.evaluation.portrait_baseline.score|pct:1 }}</p>
+      <p class="small muted">Largest face only. This comparison does not change the whole-image decision.</p>
+    </section>{% endif %}
+    {% if r.forensics.modules %}
+    <section class="card"><div class="card-head"><h3>Evidence breakdown</h3><span class="pill">{{ r.forensics.extraction_ms|num:0 }} ms</span></div>
+    {% for branch in r.forensics.modules %}
+    <details><summary>{{ branch.name|capfirst }} · {% if branch.available %}{{ branch.vote }}{% else %}Unavailable{% endif %}</summary>
+    <p>{{ branch.explanation }}</p>
+    {% for name,value in branch.scores.items %}<div class="stream-row"><span>{{ name|capfirst }}</span><meter min="0" max="1" value="{{ value }}"></meter><span>{{ value|pct:1 }}</span></div>{% endfor %}
+    {% if branch.raw %}<p class="small muted">Raw logits {% for z in branch.raw %}{{ z|num:3 }} {% endfor %}</p>{% endif %}</details>
+    {% endfor %}
+    {% for row in r.forensics.face_logits %}<p class="small muted">Face {{ forloop.counter }} · raw logits in class order {% for z in row %}{{ z|num:3 }} {% endfor %}</p>{% endfor %}
+    <p>Clipped exposure {{ r.forensics.exposure_clipped|pct:1 }} · Predictive entropy {{ r.forensics.entropy|num:3 }} nats</p>
+    </section>
+    {% if record.video and not record.video_deleted_at %}
+    <section class="card" data-evidence>
+      <h3>Inspect evidence</h3>
+      <div class="row">
+        <button class="btn sm" data-layer="{% url 'analysis:video' record.pk %}">Original</button>
+        {% if r.forensics.faces %}<button class="btn sm" data-layer="{% url 'analysis:visualization' record.pk 'faces' %}">Faces</button>{% endif %}
+        <button class="btn sm" data-layer="{% url 'analysis:visualization' record.pk 'frequency' %}">Spectrum</button>
+        <button class="btn sm" data-layer="{% url 'analysis:visualization' record.pk 'residual' %}">Residual</button>
+        <button class="btn sm" data-layer="{% url 'analysis:visualization' record.pk 'patches' %}">Patch texture</button>
+        <button class="btn sm" data-layer="{% url 'analysis:visualization' record.pk 'attribution' %}">Whole-image CAM</button>
+      </div>
+      <img class="player" src="{% url 'analysis:video' record.pk %}" alt="Original" data-layer-image>
+      <p class="small muted" aria-live="polite" data-layer-status>Original · metadata removed</p>
+      <p class="small muted">Hotter colours show stronger responses within this view. Patch texture measures residual variation. The activation map describes the whole-image classifier. Neither locates edits.</p>
+    </section>
+    {% endif %}
+    {% endif %}
+    <section class="card"><h3>Component votes</h3><div class="kv">
+    {% for name,vote in r.forensics.votes.items %}<span>{{ name|capfirst }}</span><span>{{ vote }}</span>{% endfor %}</div>
+    <p>{{ r.forensics.width }} × {{ r.forensics.height }} · Faces used for feature extraction {{ r.forensics.faces }}</p>
+    <p>High frequency share {{ r.forensics.high_frequency }} · Residual SD {{ r.forensics.residual_sd }} · Sharpness {{ r.forensics.blur }}</p>
+    <details><summary>Local residual strength</summary>
+    <table><caption>Image tiles, top left to bottom right</caption><tbody>
+    {% for x in r.forensics.patch_residual %}{% if forloop.counter0|divisibleby:3 %}<tr>{% endif %}<td>{{ x }}</td>{% if forloop.counter|divisibleby:3 %}</tr>{% endif %}{% endfor %}
+    </tbody></table><p>Texture and compression can increase residuals. This grid cannot identify edited pixels.</p></details></section></details>
+    {% endif %}
+    {% if r.metadata %}<details class="card"><summary>Original file indicators</summary>
+    <p>{{ r.metadata.format }} · EXIF {{ r.metadata.exif|yesno:"present,not observed" }} · XMP {{ r.metadata.xmp|yesno:"present,not observed" }}</p>
+    <p class="small muted">Camera tags {{ r.metadata.camera_tags|yesno:"present,absent,unknown" }} · software {{ r.metadata.software_tag|yesno:"present,absent,unknown" }} · IPTC container {{ r.metadata.iptc|yesno:"present,absent,unknown" }} · generation fields {{ r.metadata.generation_hint|yesno:"present,absent,unknown" }}. Unsigned metadata can be changed.</p>
+    <p>{{ r.metadata.credentials }}. Missing tags carry no score.</p></details>{% endif %}
     {% if r.streams.gates %}
     <section class="card">
       <div class="card-head"><h3>Evidence streams</h3><span class="pill">tri-stream fusion</span></div>
@@ -112,11 +179,18 @@
         {% endfor %}
       </div>
       <div class="legend"><span><i class="c-face"></i>Tracked face</span><span><i class="c-noface"></i>No usable face</span>{% if r.timeline.0.attention is not None %}<span><i class="c-attn"></i>Temporal attention weight</span>{% endif %}</div>
-      <p class="small muted">Attention shows which sampled frames the temporal model weighted most. It is not a localisation of manipulated frames.</p>
+      {% if r.evaluation.frame_screen %}
+      <h3>Face-swap screen · {{ r.evaluation.frame_screen.mean|num:3 }}</h3>
+      <p>Mean raw model output on usable frames. This is not a probability.</p>
+      <details><summary>View per-frame scores</summary>
+      {% for f in r.timeline %}{% if f.face %}
+      <div class="stream-row"><span>Frame {{ f.frame_index }}</span><meter min="0" max="1" value="{{ f.frame_score }}"></meter><strong>{{ f.frame_score|num:3 }}</strong></div>
+      {% endif %}{% endfor %}</details>
+      {% elif r.timeline.0.attention is not None %}<p class="small muted">Attention shows which sampled frames the temporal model weighted most. It is not a localisation of manipulated frames.</p>{% endif %}
     </section>
     {% endif %}
 
-    {% if r.explanation.sentences %}
+    {% if r.explanation.sentences and not r.forensics %}
     <section class="card">
       <div class="card-head"><h3>What this result means</h3><span class="pill">generated from the model's outputs</span></div>
       <ul class="small">{% for s in r.explanation.sentences %}<li>{{ s }}</li>{% endfor %}</ul>
@@ -134,8 +208,7 @@
     {% if record.video and not record.video_deleted_at %}
     <section class="card">{% if record.media_type == "image" %}<img class="player" alt="Uploaded image" src="{% url 'analysis:video' record.pk %}">{% else %}<video class="player" controls preload="metadata" src="{% url 'analysis:video' record.pk %}"></video>{% endif %}</section>
     {% endif %}
-    <section class="card">
-      <div class="card-head"><h3>Metadata</h3></div>
+    <details class="card"><summary>File and model details</summary>
       <div class="kv">
         <span>Model</span><span class="tip" data-tip="{{ record.model_version }}">{{ record.model_version|default:"—"|truncatechars:22 }}</span>
         <span>Approach</span><span>{{ r.approach|default:"—" }}</span>
@@ -149,7 +222,7 @@
         <span>SHA-256</span><span class="tip" data-tip="{{ record.file_hash }}">{{ record.file_hash|truncatechars:14 }}</span>
         <span>Device</span><span>{{ r.device|default:"—" }}</span>
       </div>
-    </section>
+    </details>
     {% if r.timings_ms %}
     <section class="card">
       <div class="card-head"><h3>Measured timings</h3></div>

@@ -7,7 +7,13 @@
   <a class="btn primary" href="{% url 'analysis:upload' %}"><svg class="icon"><use href="#i-upload"/></svg>Analyse media</a>
 </div>
 
-{% if image_model.available %}
+{% if user.mail_pref.enabled and user.mail_pref.verified != user.email %}
+<div class="notice"><div>Confirm your email once before uploading to receive automatic results.
+{% if mail_mode == "preview" %}<a href="{% url 'analysis:demo_inbox' %}">Open Demo inbox</a> · Local preview only.{% else %}Check {{ user.email }} for the confirmation link.{% endif %}</div></div>
+{% endif %}
+{% if image_model.multi %}
+<p class="pill ok">Image analysis ready</p>
+{% elif image_model.available %}
 <section class="card">
   <div class="card-head"><h3>Portrait detector</h3><span class="pill ok"><span class="dot"></span>Ready</span></div>
   <div class="kv">
@@ -22,17 +28,10 @@
 {% if model.available or not image_model.available %}
 <section class="card">
   <div class="card-head"><h3>Video detector</h3>
-    {% if model.available %}<span class="pill ok"><svg class="icon sm"><use href="#i-shield-check"/></svg>validated checkpoint</span>
+    {% if model.available %}<span class="pill ok"><svg class="icon sm"><use href="#i-shield-check"/></svg>{% if model.card.kind == "screen" %}Experimental{% else %}validated checkpoint{% endif %}</span>
     {% else %}<span class="pill warn"><svg class="icon sm"><use href="#i-cpu-off"/></svg>unavailable</span>{% endif %}</div>
   {% if model.available %}
-  <div class="kv">
-    <span>Version</span><span>{{ model.card.model_version|default:"—" }}</span>
-    <span>Backbone / head</span><span>{{ model.card.backbone }} / {{ model.card.head }}</span>
-    <span>Frames per video</span><span>{{ model.card.num_frames }}</span>
-    <span>Calibration</span><span>{{ model.card.calibration_method }}</span>
-    <span>Test ROC-AUC</span><span>{{ model.card.test_roc_auc|num:3 }}</span>
-    {% for name, auc in model.card.cross.items %}<span>{{ name }} ROC-AUC</span><span>{{ auc|num:3 }}</span>{% endfor %}
-  </div>
+  <p>Video screening checks visible faces in sampled frames.</p>
   {% else %}
   <p class="small muted">{{ model.reason }}</p>
   {% endif %}
@@ -58,12 +57,16 @@
   {% endif %}
 </section>
 <section class="card">
-{% if perms.analysis.verify_media %}<a class="btn" href="{% url 'analysis:reviews' %}">Review queue</a>{% endif %}
+<div class="card-head"><h3>Result emails</h3>
+{% if mail_mode == "preview" %}<a class="btn" href="{% url 'analysis:demo_inbox' %}">Demo inbox</a>
+{% elif mail_mode == "gmail" %}<span class="pill ok">Gmail · live delivery</span>{% endif %}</div>
+{% if mail_mode == "preview" %}<p class="muted small">Preview only. Messages stay in your Demo inbox on this computer.</p>{% endif %}
+{% if latest_mail %}<p class="small">Latest event · {{ latest_mail.event }} · {{ latest_mail.status }}{% if latest_mail.errors %} · {{ latest_mail.errors.0.1|default:"Check the connection" }}{% endif %}</p>{% endif %}
 <form method="post" action="{% url 'analysis:preferences' %}">{% csrf_token %}
-<label><input type="checkbox" name="alerts" {% if user.mail_pref.enabled %}checked{% endif %}> Email analysis and review updates</label>
+<label><input type="checkbox" name="alerts" {% if user.mail_pref.enabled %}checked{% endif %}> Email me after each analysis</label>
 <button class="btn">Save preferences</button>
-{% if user.mail_pref.enabled %}{% if user.mail_pref.verified == user.email %}Confirmed{% else %}Awaiting confirmation{% endif %}{% endif %}
+{% if user.mail_pref.enabled %}{% if user.mail_pref.verified == user.email %}Confirmed{% else %}Confirm your address once to receive results. Save again to resend.{% endif %}{% endif %}
 </form>
-{% for a in agents %}<p class="small">{{ a.name }} v1 · {{ a.enabled|yesno:"enabled,disabled" }} · {{ a.total }} runs · {{ a.success }} succeeded · {{ a.failed }} failed · {{ a.pending }} pending · mean {{ a.mean|floatformat:3|default:"—" }} s · last {{ a.last|default:"—" }} · latest error {{ a.error|default:"—" }}</p>{% endfor %}
+{% if agents %}<details><summary>Service status</summary>{% for a in agents %}<p class="small">{{ a.name }} v1 · {{ a.enabled|yesno:"enabled,disabled" }} · {{ a.total }} runs · {{ a.success }} succeeded · {{ a.failed }} failed · {{ a.pending }} pending · mean {{ a.mean|floatformat:3|default:"—" }} s · last {{ a.last|default:"—" }} · latest error {{ a.error|default:"—" }}</p>{% endfor %}</details>{% endif %}
 </section>
 {% endblock %}

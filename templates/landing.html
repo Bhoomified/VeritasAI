@@ -3,7 +3,10 @@
 {% block content %}
 <section class="hero">
   <div>
-    {% if image_model.available %}
+    {% if image_model.multi %}
+    <div class="eyebrow">Image forensics · {{ image_model.version }}</div>
+    <h1>Inspect the evidence behind an image.</h1><p class="lead">Compare visual signals and review uncertain results. No face required.</p>
+    {% elif image_model.available %}
     <div class="eyebrow">Portrait analysis · EfficientNet-B0</div>
     <h1>Does this portrait show signs of a <em>generated face?</em></h1>
     <p class="lead">Upload a portrait to see the model’s score, the decision threshold and a downloadable report. Uncertain results go to human review.</p>
@@ -24,7 +27,7 @@
       {% endif %}
     </div>
     <div class="row small muted">
-      {% if image_model.available %}<span class="pill ok"><span class="dot"></span>Portrait detector online</span>
+      {% if image_model.multi %}<span class="pill ok">Image analysis online</span>{% elif image_model.available %}<span class="pill ok"><span class="dot"></span>Portrait detector online</span>
       {% elif model.available %}<span class="pill ok"><span class="dot"></span>Detector online · {{ model.card.model_version|truncatechars:40 }}</span>
       {% else %}<span class="pill warn"><svg class="icon sm"><use href="#i-cpu-off"/></svg>No validated detector deployed yet</span>{% endif %}
       <span class="pill"><svg class="icon sm"><use href="#i-lock"/></svg>Private by default</span>
@@ -52,7 +55,7 @@
         <path d="M250 22c10-20 20-20 30 0s20 20 30 0 20-20 30 0" stroke="#00a888"/>
       </g>
     </svg>
-    <span class="tag" data-pos="tl">{% if image_model.available %}portrait · 224 × 224{% else %}face track · 16 frames{% endif %}</span>
+    <span class="tag" data-pos="tl">{% if image_model.multi %}image{% elif image_model.available %}portrait · 224 × 224{% else %}face track · 16 frames{% endif %}</span>
   </div>
 </section>
 

@@ -294,3 +294,10 @@ dl.kv { margin: 12px 0 0; } dl.kv dt { color: var(--muted); } dl.kv dd { margin:
 .stack > * + .page-head { margin-top: 36px; }
 .hero .row + .row { margin-top: 14px; }
 [hidden] { display: none !important; }
+
+/* Image evidence stays in the original card layout. */
+[data-evidence] .player { margin-block: 1rem; object-fit: contain; background: var(--bg); }
+[data-evidence] [aria-pressed=true] { border-color: currentColor; }
+.card details > summary { cursor: pointer; padding-block: .65rem; }
+.card details + details { border-top: 1px solid var(--line); }
+.filters input[type=date] { max-width: 180px; }

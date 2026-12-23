@@ -1,0 +1,16 @@
+[
+  {
+    "format": "PNG",
+    "maximum_score_difference": 0.0,
+    "category_matched": true,
+    "warm_median_cpu_ms": 89.23,
+    "repetitions": 5
+  },
+  {
+    "format": "JPEG",
+    "maximum_score_difference": 0.0,
+    "category_matched": true,
+    "warm_median_cpu_ms": 68.92,
+    "repetitions": 5
+  }
+]

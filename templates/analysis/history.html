@@ -2,7 +2,7 @@
 {% block title %}History{% endblock %}
 {% block content %}
 <div class="page-head"><div><div class="eyebrow">Workspace</div><h1>Analysis history</h1>
-  <p>{{ page.paginator.count }} analys{{ page.paginator.count|pluralize:"is,es" }}{% if q or state %} match your filters{% endif %}.</p></div>
+  <p>{{ page.paginator.count }} analys{{ page.paginator.count|pluralize:"is,es" }}{% if filters %} match your filters{% endif %}.</p></div>
   <a class="btn primary" href="{% url 'analysis:upload' %}"><svg class="icon"><use href="#i-upload"/></svg>Analyse media</a></div>
 
 <form class="filters" method="get" role="search">
@@ -14,8 +14,21 @@
     <option value="active"{% if state == "active" %} selected{% endif %}>In progress</option>
     {% for key, label in states %}<option value="{{ key }}"{% if state == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
+  <input aria-label="Date" type="date" name="day" value="{{ day }}">
+  <select aria-label="Image category" name="category">
+    <option value="">All image categories</option>
+    <option value="camera" {% if category == "camera" %}selected{% endif %}>Camera</option>
+    <option value="generated" {% if category == "generated" %}selected{% endif %}>AI suspected</option>
+    <option value="edited" {% if category == "edited" %}selected{% endif %}>AI edited</option>
+    <option value="inconclusive" {% if category == "inconclusive" %}selected{% endif %}>Inconclusive</option>
+  </select>
+  <select aria-label="Sort by" name="sort"><option value="newest">Newest</option>
+    <option value="oldest" {% if sort == "oldest" %}selected{% endif %}>Oldest</option>
+    <option value="name" {% if sort == "name" %}selected{% endif %}>Filename</option>
+    <option value="duration" {% if sort == "duration" %}selected{% endif %}>Longest analysis</option>
+  </select>
   <button class="btn" type="submit"><svg class="icon"><use href="#i-search"/></svg>Search</button>
-  {% if q or state %}<a class="btn ghost" href="{% url 'analysis:history' %}">Clear</a>{% endif %}
+  {% if filters %}<a class="btn ghost" href="{% url 'analysis:history' %}">Clear</a>{% endif %}
 </form>
 
 <section class="card">
@@ -25,14 +38,14 @@
   </tbody></table></div>
   {% if page.has_other_pages %}
   <nav class="pagination" aria-label="Pagination">
-    {% if page.has_previous %}<a class="btn sm" href="?page={{ page.previous_page_number }}&amp;q={{ q|urlencode }}&amp;state={{ state|urlencode }}">Previous</a>{% endif %}
+    {% if page.has_previous %}<a class="btn sm" href="?page={{ page.previous_page_number }}&amp;{{ filters }}">Previous</a>{% endif %}
     <span class="muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
-    {% if page.has_next %}<a class="btn sm" href="?page={{ page.next_page_number }}&amp;q={{ q|urlencode }}&amp;state={{ state|urlencode }}">Next</a>{% endif %}
+    {% if page.has_next %}<a class="btn sm" href="?page={{ page.next_page_number }}&amp;{{ filters }}">Next</a>{% endif %}
   </nav>
   {% endif %}
   {% else %}
   <div class="empty"><svg class="icon"><use href="#i-history"/></svg>
-    <p>{% if q or state %}No analyses match these filters.{% else %}No analyses yet.{% endif %}</p></div>
+    <p>{% if filters %}No analyses match these filters.{% else %}No analyses yet.{% endif %}</p></div>
   {% endif %}
 </section>
 {% endblock %}

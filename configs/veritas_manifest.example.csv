@@ -1,0 +1,4 @@
+path,label,dataset,generator,identity,pair,source_id,holdout
+photos/a.jpg,camera,consented,,person1,pair1,photo1,0
+edits/a.png,edited,consented,documented-editor,person1,pair1,photo1,0
+synthetic/b.jpg,generated,synthetic,documented-generator,,,render2,0

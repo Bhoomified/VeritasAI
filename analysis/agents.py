@@ -50,9 +50,21 @@ def enqueue(user, event, record=None):
     if event != "verify" and not MailPreference.objects.filter(
             user=user, enabled=True, verified=user.email).exists():
         return
-    ref = record.pk if record else int(time.time() // 3600)
+    ref = record.pk if record else int(time.time() // 60)
     Delivery.objects.get_or_create(key=f"{user.pk}:{ref}:{event}", defaults=dict(
         user=user, address=user.email, record=record, event=event, due=timezone.now()))
+
+
+def start_result_mail(user):
+    """First sign-in starts confirmation. Subsequent sign-ins respect opt-outs."""
+    if not user.email or "notification" in settings.DISABLED_AGENTS:
+        return
+    pref, created = MailPreference.objects.get_or_create(user=user, defaults={"enabled": True})
+    if pref.enabled and pref.verified != user.email:
+        recent = Delivery.objects.filter(user=user, event="verify", address=user.email,
+                                         updated__gte=timezone.now()-timedelta(hours=1))
+        if created or not recent.exists():
+            enqueue(user, "verify")
 
 
 def audit(case, action, actor=None):
@@ -63,10 +75,10 @@ def audit(case, action, actor=None):
 def escalate(record):
     if record.result_state != "inconclusive" or record.status != "completed":
         return
-    case, created = Review.objects.get_or_create(record=record)
+    reason = record.report.get("message") or "Inconclusive evidence"
+    case, created = Review.objects.get_or_create(record=record, defaults={"reason": reason[:200]})
     if created:
         audit(case, "pending")
-        enqueue(record.owner, "pending", record)
     return case
 
 
@@ -93,8 +105,6 @@ def transition(user, pk, action, notes):
 
 def sweep():
     with execution("review"):
-        for record in AnalysisRecord.objects.filter(status="completed", result_state="inconclusive", review=None).iterator():
-            escalate(record)
         old = timezone.now() - timedelta(hours=48)
         for pk in Review.objects.filter(status="assigned", updated__lt=old).values_list("pk", flat=True):
             with transaction.atomic():

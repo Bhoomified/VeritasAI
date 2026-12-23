@@ -114,8 +114,8 @@ LOGGING = {
     "loggers": {"veritasai": {"handlers": ["console"], "level": os.getenv("LOG_LEVEL", "INFO")}},
 }
 
-MAX_IMAGE_MB = int(os.getenv("MAX_IMAGE_MB", "12"))
-MAX_IMAGE_PIXELS = int(os.getenv("MAX_IMAGE_PIXELS", "16000000"))
+MAX_IMAGE_MB = int(os.getenv("MAX_IMAGE_MB", "100"))
+MAX_IMAGE_PIXELS = int(os.getenv("MAX_IMAGE_PIXELS", "50000000"))
 IMAGE_CHECKPOINT_PATH = os.getenv("IMAGE_CHECKPOINT_PATH", "")
 DISABLED_AGENTS = os.getenv("DISABLED_AGENTS", "").split(",")
 PUBLIC_ORIGIN = os.getenv("PUBLIC_ORIGIN", "http://127.0.0.1:8000").rstrip("/")
@@ -127,3 +127,13 @@ EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@localhost")
 EMAIL_TIMEOUT = 20
+
+# Explicit opt-in keeps legacy deployments independent of research bundles.
+VERITAS_MODEL_DIR = os.getenv("VERITAS_MODEL_DIR","")
+VERITAS_DEVICE = os.getenv("VERITAS_DEVICE","cpu")
+VERITAS_C2PA = env_bool("VERITAS_C2PA")
+
+# A local preview can never expose a live verification token.
+DEMO_MAIL = os.getenv("VERITAS_DEMO_MAIL", "") if DEBUG else ""
+if DEMO_MAIL == "preview" and EMAIL_BACKEND != "django.core.mail.backends.dummy.EmailBackend":
+    raise ValueError("Preview requires the dummy backend")

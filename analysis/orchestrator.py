@@ -30,7 +30,7 @@ from ml.explain import grounded_explanation
 from ml.inference import ResultState, analyse_video
 
 from .models import AnalysisRecord
-from .agents import execution, escalate, enqueue
+from .agents import execution, enqueue
 
 log = logging.getLogger("veritasai.analysis")
 _EXECUTOR: ThreadPoolExecutor | None = None
@@ -75,6 +75,22 @@ def apply_outcome(record: AnalysisRecord, outcome, started: float):
     d["limitations"] = LIMITATIONS if record.media_type == "video" else [
         "Facial manipulation only. This detector cannot establish general image authenticity.",
         LIMITATIONS[1], LIMITATIONS[-1]]
+    if record.media_type == "image":
+        d["metadata"] = record.report.get("metadata", {})
+        d["mode"]=record.report.get("mode","portrait")
+        evidence = d.get("evaluation", {}).get("forensics")
+        if evidence:
+            claim = {"Trusted capture assertion": "camera", "Trusted generation assertion": "generated",
+                     "Trusted AI editing assertion": "edited"}.get(d["metadata"].get("credentials"))
+            if claim and evidence["category"] not in ("inconclusive", claim):
+                evidence["category"] = "inconclusive"
+                evidence["reasons"].append("Provenance and visual evidence disagree")
+                outcome.state = ResultState.INCONCLUSIVE
+                d.update(state="inconclusive", state_label="Inconclusive", message="Review conflicting evidence.")
+            d["forensics"] = evidence
+            d["limitations"] = ["Results depend on training sources and image quality.",
+                "Features describe the re-encoded copy. Local residuals do not locate edits.",
+                "Metadata presence or absence cannot prove origin.", LIMITATIONS[-1]]
     if outcome.calibrated and outcome.probability_fake is not None:
         d["probability_real"] = 1 - outcome.probability_fake
     d["explanation"] = grounded_explanation(d)          # template, built from d only; never decides
@@ -121,7 +137,16 @@ def run(record_id: int):
 
         with execution("forensic") as trace:
             if record.media_type == "image":
-                outcome = analyse_image(record.video.path, settings.IMAGE_CHECKPOINT_PATH, progress)
+                mode=record.report.get("mode","detailed" if settings.VERITAS_MODEL_DIR else "portrait")
+                if mode!="portrait":
+                    from .multievidence import analyse
+                    outcome = analyse(record.video.path, progress)
+                    if mode=="compare" and outcome.evaluation.get("forensics"):
+                        legacy=analyse_image(record.video.path,settings.IMAGE_CHECKPOINT_PATH,lambda stage:None)
+                        outcome.evaluation["portrait_baseline"]={"state":legacy.state.label,"score":legacy.probability_fake,
+                                                                "model":legacy.model_version}
+                else:
+                    outcome = analyse_image(record.video.path, settings.IMAGE_CHECKPOINT_PATH, progress)
             else:
                 outcome = analyse_video(record.video.path, settings.MODEL_CHECKPOINT_PATH or None,
                                         progress=progress, min_face_ratio=settings.MIN_FACE_RATIO)
@@ -130,12 +155,7 @@ def run(record_id: int):
             if record.status == "failed":
                 trace.error = "AnalysisFailed"
         try:
-            if record.result_state == "inconclusive":
-                if "review" not in settings.DISABLED_AGENTS:
-                    with execution("review"):
-                        escalate(record)
-            else:
-                enqueue(record.owner, record.result_state, record)
+            enqueue(record.owner, record.result_state, record)
         except Exception:
             log.exception("Post-processing failed for %s", record.pk)
         log.info("analysis %s finished: %s in %.2fs", record.pk, record.result_state, record.processing_duration)

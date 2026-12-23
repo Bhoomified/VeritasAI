@@ -1,4 +1,19 @@
-# Demo Guide (viva / review presentation)
+# Four-minute demonstration
+
+1. Run `python3.12 demo.py --video` with the private portrait weights, or add `--bundle checkpoints/veritasai_v3/current` after installing an eligible image release. Meso4 is downloaded once at setup and checked before loading. Open http://127.0.0.1:3000/. The project stays on loopback.
+2. Sign in or register. Confirm your address once via Demo inbox or your email provider. Previous opt-outs are preserved.
+3. Upload an image or short video. The app picks the detector. You can save your own opinion under Your review. This keeps the model verdict intact.
+4. Check the email, history and report. Preview messages stay local. Videos remain experimental.
+
+Binary models can now report likely AI involvement without guessing the subtype. Conflicting signals or weak image quality can still produce an inconclusive result. Previous published coverage figures apply to the previous decision rules. Rerun scripts/check_tiny_holdout.py to measure the new automatic decisions.
+
+## Real Gmail delivery
+
+Stop the preview server. Run `python3.12 demo.py --video --gmail`. Use your own sending Gmail address and a Google [App Password](https://support.google.com/accounts/answer/185833) at the hidden prompt. This requires two-step verification and a Google account that permits app passwords. Keep credentials out of Git, chats, screenshots and command lines. Gmail uses TLS on port 587. The launcher checks authentication before starting. The real-mail demo uses `demo-gmail.sqlite3` and `media/demo-gmail`, separate from preview accounts and queued jobs.
+
+Register using an address you control. Open the verification email in that same Mac browser while signed in and confirm. Upload a new file. No attachment is sent. Mail includes the filename, result and local report URL, so use non-sensitive filenames. The localhost links only open on the machine running the app. Gmail acceptance does not guarantee inbox placement. Check the delivery status, sender policy and spam folder if a message is missing. Use the preview if a managed account blocks SMTP. No second account is needed.
+
+## Historical Phase 2 video-only walkthrough
 
 Goal: show a working, honest system in about 10 minutes. Two demo modes exist, and the presenter must
 say which one is running.
@@ -68,3 +83,7 @@ python manage.py createsuperuser
 If the live demo fails (projector, network, laptop), use screenshots you took during rehearsal **in the
 mode you will present**, plus the test-suite output. Never use screenshots of mocked outcomes. The
 layout check described in `FINAL_IMPLEMENTATION_REPORT.md` used mocked results and is not demo material.
+
+## Whole-image research route
+
+Follow MODEL_INSTALLATION.md. Start with an approved camera photo, then a documented generated sample, an edited pair if supported, and a low-detail input. Compare votes and original metadata indicators. Open the 3×3 residual grid and explain its limitations. Export PDF and JSON. Demonstrate review with a separate authorised reviewer. If no eligible checkpoint exists show the unavailable state and use scripts/smoke_v3.py for wiring only.
