@@ -83,6 +83,8 @@ def upload(request):
             return redirect("analysis:detail", pk=record.pk)
         if wants_json:
             errs = [str(e) for errs in form.errors.values() for e in errs]
+            if settings.DEBUG:
+                print("Upload rejected:", " ".join(errs))
             return JsonResponse({"ok": False, "errors": errs}, status=400)
     return render(request, "analysis/upload.html", {
         "form": form, "max_upload_size_mb": settings.MAX_UPLOAD_SIZE_MB, **_detectors(),

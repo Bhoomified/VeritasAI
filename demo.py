@@ -7,6 +7,8 @@ import json
 import os
 from pathlib import Path
 import secrets
+import smtplib
+import ssl
 import subprocess
 import sys
 import threading
@@ -20,6 +22,30 @@ CHECKPOINT = ROOT / "checkpoints/colab/fine_tuned.pt"
 RESULT = ROOT / "results/portrait-pilot/20261218-075451-5d7e65/metrics.json"
 URL = "http://127.0.0.1:3000/"
 TORCH = ["torch==2.8.0", "torchvision==0.23.0"]
+
+
+def connect_gmail(settings, get_connection):
+    """Keep the successful secure transport for subsequent outbox deliveries."""
+    for port in (465, 587):
+        settings.EMAIL_PORT = port
+        settings.EMAIL_USE_SSL = port == 465
+        settings.EMAIL_USE_TLS = port == 587
+        try:
+            with get_connection():
+                pass
+        except smtplib.SMTPAuthenticationError as exc:
+            sys.exit(
+                f"Gmail rejected login (SMTP {exc.smtp_code}). Check that the "
+                "App Password belongs to the sender and the account allows SMTP."
+            )
+        except ssl.SSLCertVerificationError:
+            sys.exit("Gmail certificate verification failed. Check system time and network trust.")
+        except OSError as exc:
+            print(f"Gmail port {port} failed ({type(exc).__name__}).")
+            continue
+        print(f"Gmail authenticated on port {port}. Confirm your email once to receive results automatically.")
+        return
+    sys.exit("Both secure Gmail connections failed. Try a phone hotspot or omit --gmail for local preview.")
 
 
 def verify_weights():
@@ -101,7 +127,7 @@ def main():
     parser.add_argument(
         "--gmail",
         action="store_true",
-        help="Use Gmail STARTTLS with a separate local demo database",
+        help="Use Gmail over TLS with a separate local demo database",
     )
     parser.add_argument(
         "--video",
@@ -198,23 +224,13 @@ def main():
         except ValidationError:
             sys.exit("Invalid sender address")
         settings.EMAIL_HOST = "smtp.gmail.com"
-        settings.EMAIL_PORT = 587
-        settings.EMAIL_USE_TLS = True
         settings.DEFAULT_FROM_EMAIL = settings.EMAIL_HOST_USER = mailbox
         settings.EMAIL_HOST_PASSWORD = getpass(
             "Google App Password (hidden): "
         ).replace(" ", "")
         if not settings.EMAIL_HOST_PASSWORD:
             sys.exit("A Google App Password is required.")
-        try:
-            with get_connection():
-                print(
-                    "Gmail authenticated. Confirm your email once to receive results automatically."
-                )
-        except OSError as exc:
-            sys.exit(
-                f"Gmail connection failed ({type(exc).__name__}). Check your app password and network."
-            )
+        connect_gmail(settings, get_connection)
     else:
         print("Local preview only. Open Demo inbox on your dashboard.")
     call_command("migrate", interactive=False)
