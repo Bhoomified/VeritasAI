@@ -6,7 +6,12 @@ class Command(BaseCommand):
     help = "Load and smoke-test the configured image detector"
 
     def handle(self, **options):
-        card = active_image_model()
+        try:
+            card = active_image_model(raise_bundle_errors=True)
+        except Exception as exc:
+            raise CommandError(
+                f"Image bundle failed to load ({type(exc).__name__}): {exc}"
+            ) from exc
         self.stdout.write(
             "Video available: " + str(active_model().get("available", False))
         )

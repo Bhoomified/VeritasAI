@@ -50,7 +50,7 @@ def _image_card(path, modified, size):
         return {"available": False}
 
 
-def active_image_model():
+def active_image_model(*, raise_bundle_errors=False):
     if settings.VERITAS_MODEL_DIR:
         from .multievidence import deployed
         try:
@@ -62,6 +62,8 @@ def active_image_model():
                     "branches": list(heads["branches"]), "labels": spec["labels"],
                     "cutoff": spec["minimum"], "scope": spec["datasets"]}
         except Exception:
+            if raise_bundle_errors:
+                raise
             return {"available": False}
     path = Path(settings.IMAGE_CHECKPOINT_PATH)
     try:
