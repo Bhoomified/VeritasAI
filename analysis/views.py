@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import permission_required
 from django.core import signing
 from .models import Review, MailPreference, Delivery
 from django.core.cache import cache
-from .agents import activity, enqueue, escalate, execution, transition
+from .agents import activity, enqueue, execution, transition
 from .reports import report_pdf
 import mimetypes
 
@@ -247,10 +247,16 @@ def reviews(request):
 @require_POST
 def request_review(request, pk):
     r = _owned(request, pk)
-    if r.result_state != "inconclusive":
+    if r.status != "completed" or r.result_state not in (
+            "likely_authentic", "likely_manipulated", "inconclusive"):
         raise Http404
-    with execution("review"):
-        escalate(r)
+    choice = request.POST.get("choice")
+    if choice not in {"Real", "AI-generated", "AI-edited", "Unsure"}:
+        return JsonResponse({"error": "Choose a review option."}, status=400)
+    # Owner observations never replace the model result or become verified labels.
+    r.report["owner_review"] = choice
+    r.save(update_fields=["report"])
+    messages.success(request, "Your review has been saved.")
     return redirect("analysis:detail", pk=pk)
 
 

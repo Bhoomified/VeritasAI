@@ -80,11 +80,10 @@ def analyse(path, progress):
         "edited": "Likely AI-edited",
         "inconclusive": ". ".join(evidence["reasons"]) + ".",
     }[category]
-    if (
-        "Binary training cannot separate generation from editing" in evidence["reasons"]
-        and len(evidence["reasons"]) == 1
-    ):
-        text = "AI involvement suspected — modification type undetermined."
+    if category == "generated" and len(spec["labels"]) == 2:
+        text = "Likely AI-generated or AI-edited"
+    if category == "camera":
+        text = "Looks real, but AI edits cannot be ruled out"
     state = {
         "camera": ResultState.LIKELY_AUTHENTIC,
         "inconclusive": ResultState.INCONCLUSIVE,

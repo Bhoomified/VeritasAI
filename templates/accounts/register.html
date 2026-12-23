@@ -6,7 +6,7 @@
     <div class="eyebrow">Get started</div>
     <h1>Create an account</h1>
     <p class="small muted">Your uploads are private to your account and can be deleted at any time.</p>
-    <form method="post" novalidate>{% csrf_token %}
+    <form method="post" novalidate>{% csrf_token %}<p class="small muted">Confirm your email once for automatic analysis results. You can turn these off on your dashboard.</p>
       {% include "partials/form_errors.html" %}
       {% for field in form %}{% include "partials/field.html" %}{% endfor %}
       <button class="btn primary block" type="submit">Create account</button>

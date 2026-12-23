@@ -114,8 +114,8 @@ LOGGING = {
     "loggers": {"veritasai": {"handlers": ["console"], "level": os.getenv("LOG_LEVEL", "INFO")}},
 }
 
-MAX_IMAGE_MB = int(os.getenv("MAX_IMAGE_MB", "12"))
-MAX_IMAGE_PIXELS = int(os.getenv("MAX_IMAGE_PIXELS", "16000000"))
+MAX_IMAGE_MB = int(os.getenv("MAX_IMAGE_MB", "100"))
+MAX_IMAGE_PIXELS = int(os.getenv("MAX_IMAGE_PIXELS", "50000000"))
 IMAGE_CHECKPOINT_PATH = os.getenv("IMAGE_CHECKPOINT_PATH", "")
 DISABLED_AGENTS = os.getenv("DISABLED_AGENTS", "").split(",")
 PUBLIC_ORIGIN = os.getenv("PUBLIC_ORIGIN", "http://127.0.0.1:8000").rstrip("/")

@@ -322,8 +322,10 @@ def decide(spec, heads, values, info):
         and list(votes.values()).count(labels[top]) <= len(votes) / 2
     ):
         reasons.append("Branches disagree")
-    if len(labels) == 2 and top == 1:
-        reasons.append("Binary training cannot separate generation from editing")
+    # A binary positive supports AI involvement without resolving the subtype.
+    # Abstain when both learned full-frame heads contradict a camera verdict.
+    if top == 0 and all(votes.get(name) in ("generated", "edited") for name in ("whole", "clip")):
+        reasons.append("Both full-image detectors suspect AI involvement")
     return dict(
         category="inconclusive" if reasons else labels[top],
         reasons=reasons,

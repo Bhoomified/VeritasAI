@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from analysis.models import AnalysisRecord
+from analysis.agents import start_result_mail
 
 from .forms import ConfirmPasswordForm, RegistrationForm
 
@@ -21,6 +22,7 @@ def register(request):
     if request.method == "POST" and form.is_valid():
         user = form.save()
         login(request, user)
+        start_result_mail(user)
         return redirect("analysis:dashboard")
     return render(request, "accounts/register.html", {"form": form})
 
@@ -49,7 +51,9 @@ class ThrottledLoginView(LoginView):
 
     def form_valid(self, form):
         cache.delete(self._key())
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        start_result_mail(self.request.user)
+        return response
 
 
 @login_required

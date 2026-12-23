@@ -28,21 +28,19 @@ class VideoUploadForm(forms.ModelForm):
         if ext not in ALLOWED_EXTENSIONS:
             raise forms.ValidationError("Unsupported extension. Use PNG, JPG, JPEG, MP4, MOV, M4V, AVI, MKV or WebM.")
         if ext in IMAGE_FORMATS:
+            if video.size > settings.MAX_IMAGE_MB * 1024**2:
+                raise forms.ValidationError(f"Images may be up to {settings.MAX_IMAGE_MB} MB.")
             self.container = IMAGE_FORMATS[ext].lower()
             self.instance.media_type = "image"
             try:
-                mode=self.data.get("mode","detailed") if settings.VERITAS_MODEL_DIR else "portrait"
-                if settings.VERITAS_MODEL_DIR:
-                    from .model_registry import legacy_available
-                    if mode not in {"portrait","detailed","compare"} or (mode!="detailed" and not legacy_available()):
-                        raise forms.ValidationError("Select an available image mode.")
+                mode = "detailed" if settings.VERITAS_MODEL_DIR else "portrait"
                 cleaned = clean_image(video, IMAGE_FORMATS[ext], lossless=mode!="portrait")
                 self.instance.report = {"metadata": cleaned.hints,"mode":mode}
                 return cleaned
             except (ValueError, OSError, SyntaxError, Image.DecompressionBombError) as exc:
                 raise forms.ValidationError("Invalid, oversized or damaged image.") from exc
         if video.size > settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024:
-            raise forms.ValidationError(f"Video must be smaller than {settings.MAX_UPLOAD_SIZE_MB} MB.")
+            raise forms.ValidationError(f"Video may be up to {settings.MAX_UPLOAD_SIZE_MB} MB.")
         if video.size < 1024:
             raise forms.ValidationError("The file is too small to be a video.")
         content_type = getattr(video, "content_type", "") or ""

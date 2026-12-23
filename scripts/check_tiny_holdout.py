@@ -68,6 +68,13 @@ def evaluate(bundle, rows):
     report["generated_auto_camera"] = sum(
         int(t == 1 and a == "camera") for t, a in zip(truth, actions)
     )
+    report["real_auto_ai"] = sum(
+        int(t == 0 and a == "generated") for t, a in zip(truth, actions)
+    )
+    decided = len(actions) - report["review_count"]
+    report["automatic_coverage"] = decided / len(actions)
+    errors = report["generated_auto_camera"] + report["real_auto_ai"]
+    report["automatic_accuracy"] = 1 - errors / decided if decided else None
     return report
 
 
@@ -79,7 +86,7 @@ if __name__ == "__main__":
     args = p.parse_args()
     root = Path("runs/experiment_05/veritasai_outputs")
     source = json.loads(Path("data/tinygen/source.json").read_text())
-    dest = Path("Final_Results") / f"Experiment_05_{args.family}.json"
+    dest = Path("Final_Results") / f"Experiment_05_{args.family}_single.json"
     if dest.exists():
         sys.exit(f"Already evaluated: {dest}")
     if not torch.cuda.is_available():
@@ -122,6 +129,8 @@ if __name__ == "__main__":
                 "confusion",
                 "review_count",
                 "generated_auto_camera",
+                "real_auto_ai",
+                "automatic_accuracy",
             )
         },
     )

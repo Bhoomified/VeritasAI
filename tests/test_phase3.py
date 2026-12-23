@@ -113,7 +113,7 @@ class MultimediaTests(TestCase):
 
     def test_retry_and_idempotency(self):
         r = self.uncertain()
-        enqueue(self.owner, "pending", r)
+        enqueue(self.owner, "inconclusive", r)
         with patch("django.core.mail.EmailMessage.send", side_effect=OSError):
             call_command("process_outbox")
         job = Delivery.objects.get()
@@ -166,7 +166,7 @@ class MultimediaTests(TestCase):
     def test_bulk_audit_mutation_blocked(self):
         from django.db import IntegrityError, connection, transaction
         if connection.vendor == "sqlite":
-            self.uncertain()
+            escalate(self.uncertain())
             with self.assertRaises(IntegrityError), transaction.atomic():
                 ReviewEvent.objects.update(action="altered")
             with self.assertRaises(IntegrityError), transaction.atomic():
@@ -185,7 +185,47 @@ class MultimediaTests(TestCase):
         from datetime import timedelta
         from analysis.agents import sweep
         r = self.uncertain()
+        escalate(r)
         Review.objects.update(reviewer=self.other, status="assigned", updated=timezone.now()-timedelta(days=3))
         sweep()
         self.assertEqual(Review.objects.get(record=r).status, "pending")
         self.assertTrue(ReviewEvent.objects.filter(action="expired").exists())
+
+    def test_uploader_review_is_private_and_keeps_prediction(self):
+        record = self.uncertain()
+        url = f"/analysis/{record.pk}/review/"
+        self.assertEqual(self.client.post(url, {"choice": "Real"}).status_code, 302)
+        record.refresh_from_db()
+        self.assertEqual(record.report["owner_review"], "Real")
+        self.assertEqual(record.result_state, "inconclusive")
+        call_command("process_outbox")
+        self.assertFalse(Review.objects.exists())
+        self.assertEqual(Delivery.objects.get().event, "inconclusive")
+        self.assertContains(self.client.get(f"/analysis/{record.pk}/"), "You chose")
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(url, {"choice": "Unsure"}).status_code, 404)
+
+    def test_login_enables_confirmation_and_respects_optout(self):
+        self.owner.set_password("test-pass")
+        self.owner.save()
+        self.client.logout()
+        credentials = {"username": self.owner.username, "password": "test-pass"}
+        self.client.post("/accounts/login/", credentials)
+        self.assertTrue(MailPreference.objects.get().enabled)
+        self.assertEqual(Delivery.objects.get().event, "verify")
+        self.client.post("/alerts/")
+        self.client.logout()
+        self.client.post("/accounts/login/", credentials)
+        self.assertFalse(MailPreference.objects.get().enabled)
+
+    @override_settings(VERITAS_MODEL_DIR="test")
+    def test_single_mode_and_size_limit(self):
+        from analysis.forms import VideoUploadForm
+        self.assertNotContains(self.client.get("/upload/"), "analysis-mode")
+        for size in (100,101):
+            f = upload()
+            f.size = size * 1024**2
+            form = VideoUploadForm({"mode": "portrait"}, {"video": f})
+            self.assertEqual(form.is_valid(), size == 100)
+            if size == 100:
+                self.assertEqual(form.instance.report["mode"], "detailed")

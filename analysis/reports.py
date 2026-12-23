@@ -14,8 +14,10 @@ def report_pdf(r):
     case = getattr(r, "review", None)
     lines = [f"Analysis #{r.pk}   /   {r.media_type}   /   {r.created_at:%Y-%m-%d %H:%M UTC}",
              f"Stored SHA-256: {r.file_hash}", f"Model: {r.model_version or 'Unavailable'}",
-             f"Model result: {r.get_result_state_display()}",
+             f"Model result: {r.get_result_state_display()}" + (" - " + r.report["message"] if r.report.get("forensics") else ""),
              f"Human review: {case.get_status_display() if case else 'None'}"]
+    if r.report.get("owner_review"):
+        lines.append("Uploader opinion (unverified): " + r.report["owner_review"])
     if r.calibrated and r.probability_fake is not None:
         lines.append(f"Manipulation {r.probability_fake:.2%}    Authenticity {1-r.probability_fake:.2%}")
     if r.threshold is not None:

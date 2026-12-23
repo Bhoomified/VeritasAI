@@ -73,7 +73,7 @@ def clean_image(upload, fmt, lossless=False):
     if upload.size > limit or upload.content_type not in (mime, "application/octet-stream", ""):
         raise ValueError
     with Image.open(upload, formats=[fmt]) as im:
-        if (im.width * im.height > settings.MAX_IMAGE_PIXELS or max(im.size) > 8192
+        if (im.width * im.height > settings.MAX_IMAGE_PIXELS or max(im.size) > 12000
                 or min(im.size) < 16 or getattr(im, "n_frames", 1) != 1):
             raise ValueError
         im.verify()
@@ -87,6 +87,11 @@ def clean_image(upload, fmt, lossless=False):
         hints.update(camera_tags=bool(tags.get(271) or tags.get(272)),software_tag=bool(tags.get(305)),
                      creation_tag=bool(tags.get(306)),iptc=bool(im.info.get("photoshop")),
                      generation_hint=bool({"parameters","prompt","workflow"} & set(im.info)))
+        # Bound decoded work for high-resolution phone photos before inference.
+        large = im.width * im.height > 16_000_000 or max(im.size) > 8192
+        if large:
+            im.thumbnail((4000, 4000), Image.Resampling.LANCZOS)
+            hints["resized"] = True
         pixels = ImageOps.exif_transpose(im).convert("RGB")
         pixels.info.clear()
         buf = BytesIO()

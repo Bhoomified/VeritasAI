@@ -18,7 +18,7 @@
   <select aria-label="Image category" name="category">
     <option value="">All image categories</option>
     <option value="camera" {% if category == "camera" %}selected{% endif %}>Camera</option>
-    <option value="generated" {% if category == "generated" %}selected{% endif %}>Generated</option>
+    <option value="generated" {% if category == "generated" %}selected{% endif %}>AI suspected</option>
     <option value="edited" {% if category == "edited" %}selected{% endif %}>AI edited</option>
     <option value="inconclusive" {% if category == "inconclusive" %}selected{% endif %}>Inconclusive</option>
   </select>

@@ -30,7 +30,7 @@ from ml.explain import grounded_explanation
 from ml.inference import ResultState, analyse_video
 
 from .models import AnalysisRecord
-from .agents import execution, escalate, enqueue
+from .agents import execution, enqueue
 
 log = logging.getLogger("veritasai.analysis")
 _EXECUTOR: ThreadPoolExecutor | None = None
@@ -155,12 +155,7 @@ def run(record_id: int):
             if record.status == "failed":
                 trace.error = "AnalysisFailed"
         try:
-            if record.result_state == "inconclusive":
-                if "review" not in settings.DISABLED_AGENTS:
-                    with execution("review"):
-                        escalate(record)
-            else:
-                enqueue(record.owner, record.result_state, record)
+            enqueue(record.owner, record.result_state, record)
         except Exception:
             log.exception("Post-processing failed for %s", record.pk)
         log.info("analysis %s finished: %s in %.2fs", record.pk, record.result_state, record.processing_duration)

@@ -92,7 +92,7 @@ class EvidenceTests(SimpleTestCase):
             detector.return_value.detectMultiScale.return_value = [(0, 0, 48, 48)] * 6
             self.assertEqual(len(views(np.zeros((224, 224, 3), np.uint8))[0]), 5)
 
-    def test_binary_abstains(self):
+    def test_binary_positive_and_quality_abstention(self):
         head = fit([[0], [1], [2], [3]], [0, 0, 1, 1])
         fusion = fit([[0, 0, 1], [0, 1, 1]], [0, 1])
         spec = dict(labels=["camera", "generated"], temperature=1, minimum=0.55)
@@ -102,9 +102,11 @@ class EvidenceTests(SimpleTestCase):
             {"whole": [100]},
             dict(poor=False),
         )
-        self.assertEqual(result["category"], "inconclusive")
+        self.assertEqual(result["category"], "generated")
         self.assertAlmostEqual(sum(result["scores"].values()), 1)
-        self.assertIn("Binary", result["reasons"][0])
+        uncertain = decide(spec, dict(branches={"whole": head}, fusion=fusion),
+                           {"whole": [100]}, dict(poor=True))
+        self.assertEqual(uncertain["category"], "inconclusive")
         m = metrics(np.array([0, 1]), np.array([[0.9, 0.1], [0.1, 0.9]]))
         self.assertAlmostEqual(m["ece"], 0.1)
         self.assertEqual(m["roc_auc"], 1)
